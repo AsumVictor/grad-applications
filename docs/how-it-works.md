@@ -57,6 +57,13 @@ writing samples ─┤
                  fact check against stories ──► Google Doc vN
 ```
 
+The critic starts with a cliche check. `grad.py cliches` matches the draft against the patterns in
+`shared/cliches.json` (openings, empty claims, AI-sounding words, filler, closings), giving each
+hit's line and context. The critic then decides which hits are real in context, drops false
+alarms, and looks for what a word list can't see: the predictable arc, generic praise of the
+university, generic lessons learned. Every confirmed cliche gets a replacement taken from the
+applicant's own story facts.
+
 The writer sees only its brief: no web, no other essays, no unrelated stories. The critic never
 sees the plan or samples, so it judges the draft as a reader would. Claude itself does the final
 fact check, because the writer and critic can both miss an invented detail.

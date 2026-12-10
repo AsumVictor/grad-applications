@@ -177,7 +177,7 @@ def test_essay_check(state, tmp_path):
     res = run(state, "essay-check", str(f), "--program", "P003", "--essay", "E1", ok_codes=(1,))
     assert res["limit"] == 1000
     assert any("\u2014" in x for x in res["fix"]) and any("[SCHOOL]" in x for x in res["fix"])
-    assert any("ever since i was a child" in x for x in res["review"])
+    assert any("Ever since I was a child" in x for x in res["fix"])
     f.write_text(" ".join(["word"] * 1001))
     res = run(state, "essay-check", str(f), "--limit", "1000", ok_codes=(1,))
     assert any("over the 1000 limit by 1" in x for x in res["fix"])
@@ -217,3 +217,48 @@ def test_every_skill_has_frontmatter():
         text = (skill / "SKILL.md").read_text()
         assert text.startswith("---\nname: " + skill.name + "\n"), skill.name
         assert "description:" in text.split("---")[1]
+
+
+def test_cliche_patterns_compile_and_have_fields():
+    import re
+    data = json.loads((ROOT / "shared/cliches.json").read_text())
+    ids = [p["id"] for p in data["patterns"]]
+    assert len(ids) == len(set(ids))
+    for p in data["patterns"]:
+        re.compile(p["regex"], re.IGNORECASE)
+        assert p["severity"] in ("fix", "review") and p["why"] and p["instead"], p["id"]
+
+
+def test_cliche_detector_finds_with_line_and_context(state, tmp_path):
+    f = tmp_path / "c.md"
+    f.write_text("Ever since I was a child I loved code.\n\nIn conclusion, it is a testament to grit.")
+    res = run(state, "cliches", str(f), ok_codes=(1,))
+    ids = {h["id"]: h for h in res["hits"]}
+    assert {"open-childhood", "filler-conclusion", "ai-testament"} <= set(ids)
+    assert ids["filler-conclusion"]["line"] == 3
+    assert "In conclusion" in ids["filler-conclusion"]["quote"]
+
+
+def test_cliche_detector_avoids_plain_uses(state, tmp_path):
+    f = tmp_path / "c.md"
+    f.write_text("I volunteered with a foster care charity. We tested 30 prompts and found 4 leaks.")
+    res = run(state, "cliches", str(f))
+    assert res["hits"] == []
+
+
+def test_profile_can_allow_and_add_cliches(state, tmp_path):
+    run(state, "profile", "--set", 'style.cliches_allow=["claim-passion"]',
+        "--set", 'style.cliches_extra=[{"phrase": "synergize"}]')
+    f = tmp_path / "c.md"
+    f.write_text("My passion for systems grew. We had to synergize.")
+    res = run(state, "cliches", str(f), ok_codes=(1,))
+    assert [h["match"] for h in res["hits"]] == ["synergize"]
+
+
+def test_essay_check_reports_cliches_for_the_critic(state, tmp_path):
+    f = tmp_path / "e.md"
+    f.write_text("I have always been fascinated by networks. I built a scanner.")
+    res = run(state, "essay-check", str(f), "--limit", "1000")
+    assert {h["id"] for h in res["cliches"]} == {"claim-always", "claim-fascinated"}
+    assert any("critic" in r for r in res["review"])
+    assert res["fix"] == []

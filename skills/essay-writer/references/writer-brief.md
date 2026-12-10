@@ -47,7 +47,10 @@ are.
 - A team result stays a team result; say what the applicant did within it.
 - Show with specific moments and results instead of claiming qualities ("I am passionate").
 - Concrete over grand. No opening quotation, no dictionary definition, no "ever since I was a
-  child", no list of adjectives about themselves.
+  child", no list of adjectives about themselves, no "journey", "passion", "delve", "testament
+  to" or "in today's world". A critic will check every sentence for cliches, in wording and in
+  structure (the predictable childhood-spark-to-triumph arc, generic praise of the university,
+  generic lessons learned).
 - <style rules from the profile, e.g. "Never use em dashes." "British spelling.">
 - Output only the essay in Markdown: paragraphs separated by blank lines, no title unless the
   programme asks for one, no notes before or after.

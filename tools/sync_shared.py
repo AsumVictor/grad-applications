@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 COPIES = {
     "shared/grad.py": "scripts/grad.py",
+    "shared/cliches.json": "scripts/cliches.json",
     "shared/drive.md": "references/drive.md",
 }
 

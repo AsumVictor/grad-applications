@@ -61,11 +61,15 @@ When the Agent tool is available:
 2. Save the draft as `draft-1.md` and run
    `python scripts/grad.py --state <dir> essay-check <draft> --program <P> --essay <E>`.
 3. **Critic**: spawn a second agent with the prompt, the limit, the stories' facts, the programme
-   facts, the essay-check output and references/critic-rubric.md (not the brief's samples or plan).
-   It returns scores and specific fixes.
-4. **Revise**: send the writer's draft, the critic's fixes and the essay-check `fix` list back to a
-   writer agent (same brief plus "Revise this draft: ..."). One revision round, a second only if
-   the critic scored any criterion under 3 or essay-check still has `fix` items.
+   facts, the full essay-check output (including its `cliches` list) and references/critic-rubric.md
+   (not the brief's samples or plan). It runs the cliche check first: it judges each detector hit
+   in context, finds the cliches of structure and idea a word list can't catch, and names a
+   replacement from the facts for each. Then it scores the draft and lists fixes.
+4. **Revise**: send the writer's draft, the critic's cliche list and fixes, and the essay-check
+   `fix` list back to a writer agent (same brief plus "Revise this draft: ..."). Then run
+   `grad.py cliches` on the new draft. A second round happens only if the critic scored any
+   criterion under 3, essay-check still has `fix` items, or a cliche the critic confirmed is still
+   there. Detector hits the critic called false alarms don't count.
 
 Without the Agent tool, do the writer, critic and reviser steps yourself, one after another, each
 starting from only that step's inputs.
@@ -77,7 +81,7 @@ Before saving, read the final draft against the story entries and programme fact
 - Every claim about the applicant (what they did, numbers, names, results) must be in a story entry
   or its `additions`. Remove or rewrite anything that isn't. A team result can't become personal.
 - Every claim about the programme must be in its record or Brief.
-- `essay-check` shows nothing under `fix`.
+- `essay-check` shows nothing under `fix`, and no cliche the critic confirmed is left.
 
 ## 6. Save
 

@@ -13,7 +13,7 @@ Claude is the runtime and Drive is the storage.
 | [`story-bank`](skills/story-bank/) | Reads your rough stories and turns each into a structured entry: what happened, your role, the result, themes, which prompts it fits. Asks you for the details that are missing instead of inventing them. |
 | [`school-research`](skills/school-research/) | Finds programmes and scholarships on each track's continents, records facts from official pages with sources and dates, matches faculty for PhDs, ranks everything by your priorities, and prepares a folder, brief and checklist for each shortlisted programme. |
 | [`tracker`](skills/tracker/) | Tells you what's due, keeps statuses and checklists current, tracks recommenders and writes their briefs. |
-| [`essay-writer`](skills/essay-writer/) | Plans an essay from your best-fitting stories, has a separate writer draft it in your voice from your writing samples, has a separate critic check it, fact-checks every claim against your stories, and saves it as a Google Doc in that programme's folder. |
+| [`essay-writer`](skills/essay-writer/) | Plans an essay from your best-fitting stories, has a separate writer draft it in your voice from your writing samples, has a separate critic check it (starting with a cliche check: a detector flags stock and AI-sounding phrases, the critic judges them in context and catches cliched structure and ideas), fact-checks every claim against your stories, and saves it as a Google Doc in that programme's folder. |
 
 ## How it works
 

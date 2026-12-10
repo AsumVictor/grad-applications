@@ -54,6 +54,10 @@ known to have no funding (they still appear, marked excluded, so the user sees w
 }
 ```
 
+Optional cliche settings under `style`: `cliches_allow` (detector IDs the applicant wants to keep,
+e.g. `["claim-passion"]`) and `cliches_extra` (their own banned phrases, e.g.
+`[{"phrase": "synergize"}]`). The patterns live in `scripts/cliches.json`.
+
 Track IDs (`T1`, `T2`) and labels ("Masters - Computer Science") are added by `init`.
 Valid levels: `masters`, `phd`. Valid continents: Africa, Asia, Europe, North America, Oceania,
 South America.

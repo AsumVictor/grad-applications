@@ -70,14 +70,7 @@ STATE_FILES = {
     "people": "people.json",
 }
 
-CLICHES = [
-    "ever since i was a child", "from a young age", "i have always been passionate",
-    "passion for", "in today's world", "in today's fast-paced", "delve", "tapestry",
-    "testament to", "navigate the complexities", "ever-evolving", "furthermore,",
-    "moreover,", "in conclusion", "i am writing to express", "dream school",
-    "make a difference", "give back to my community", "unique perspective",
-    "hone my skills", "invaluable", "embark on", "a myriad of", "pivotal role",
-]
+CLICHE_FILE = Path(__file__).with_name("cliches.json")
 PLACEHOLDER = re.compile(r"\[[^\]]{0,40}\]|\bTODO\b|\bTBD\b|\bXX+\b|<[^>]{0,40}>|\{[^}]{0,40}\}")
 
 
@@ -595,9 +588,59 @@ def select_stories(state: dict, track: str | None, prompt_type: str | None, them
              "gaps": s.get("gaps", []), "used_in": s.get("used_in", [])} for m, s in res[:limit]]
 
 
+# ---------------------------------------------------------------- cliche detector
+
+def load_cliches(extra: list[dict] | None = None, allow: list[str] | None = None) -> dict:
+    """Patterns from cliches.json (next to this script), plus the profile's extras,
+    minus the IDs the profile allows."""
+    try:
+        data = json.loads(CLICHE_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        fail(f"cannot read {CLICHE_FILE.name}: {e}")
+    pats = [p for p in data.get("patterns", []) if p.get("id") not in set(allow or [])]
+    for i, p in enumerate(extra or []):
+        p = {"id": p.get("id") or f"user-{i + 1}", "category": p.get("category", "user"),
+             "severity": p.get("severity", "fix"), "why": p.get("why", "On the applicant's own list."),
+             "instead": p.get("instead", ""), **p}
+        if "regex" not in p:
+            p["regex"] = r"\b" + re.escape(p.get("phrase", "")) + r"\b"
+        pats.append(p)
+    return {"patterns": pats, "density": data.get("density_per_100_words", 1.0)}
+
+
+def detect_cliches(text: str, extra=None, allow=None) -> dict:
+    cfg = load_cliches(extra, allow)
+    hits = []
+    for p in cfg["patterns"]:
+        try:
+            rx = re.compile(p["regex"], re.IGNORECASE | re.MULTILINE)
+        except re.error as e:
+            fail(f"cliche pattern {p.get('id')} is not a valid regex: {e}")
+        for m in rx.finditer(text):
+            start, end = m.start(), m.end()
+            line = text.count("\n", 0, start) + 1
+            left = text.rfind("\n", 0, start) + 1
+            right = text.find("\n", end)
+            right = len(text) if right == -1 else right
+            ctx_l, ctx_r = max(left, start - 50), min(right, end + 50)
+            quote = ("..." if ctx_l > left else "") + text[ctx_l:ctx_r].strip() + ("..." if ctx_r < right else "")
+            hits.append({"id": p["id"], "category": p.get("category"), "severity": p.get("severity", "review"),
+                         "match": m.group(0).strip(), "line": line, "quote": quote,
+                         "why": p.get("why", ""), "instead": p.get("instead", "")})
+    hits.sort(key=lambda h: (h["line"], h["severity"] != "fix"))
+    words = max(1, len(re.findall(r"\b[\w'’-]+\b", text)))
+    review_hits = sum(1 for h in hits if h["severity"] == "review")
+    per100 = round(100 * review_hits / words, 2)
+    by_cat = {}
+    for h in hits:
+        by_cat[h["category"]] = by_cat.get(h["category"], 0) + 1
+    return {"hits": hits, "by_category": by_cat, "review_per_100_words": per100,
+            "too_dense": per100 > cfg["density"]}
+
+
 # ---------------------------------------------------------------- essay check
 
-def essay_check(text: str, limit: int | None, unit: str, avoid: list[str]) -> dict:
+def essay_check(text: str, limit: int | None, unit: str, avoid: list[str], style: dict | None = None) -> dict:
     fix, review = [], []
     words = len(re.findall(r"\b[\w'’-]+\b", text))
     chars = len(text)
@@ -614,10 +657,15 @@ def essay_check(text: str, limit: int | None, unit: str, avoid: list[str]) -> di
             fix.append(f"contains '{a}', which the profile's style says to avoid ({text.count(a)}x)")
     for m in PLACEHOLDER.finditer(text):
         fix.append(f"placeholder left in: {m.group(0)}")
-    low = text.lower()
-    hits = [c for c in CLICHES if c in low]
-    if hits:
-        review.append(f"generic phrases that read as filler or AI-written: {', '.join(hits)}")
+    cl = detect_cliches(text, (style or {}).get("cliches_extra"), (style or {}).get("cliches_allow"))
+    for h in cl["hits"]:
+        if h["severity"] == "fix":
+            fix.append(f"cliche '{h['match']}' (line {h['line']}, {h['category']}): {h['instead']}")
+    n_review = sum(1 for h in cl["hits"] if h["severity"] == "review")
+    if n_review:
+        review.append(f"{n_review} possible cliche(s) for the critic to judge in context; see 'cliches'")
+    if cl["too_dense"]:
+        review.append(f"cliche density {cl['review_per_100_words']} per 100 words is high; the essay will read as generic")
     sents = [s for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()]
     long_ = [s for s in sents if len(s.split()) > 40]
     if long_:
@@ -626,7 +674,9 @@ def essay_check(text: str, limit: int | None, unit: str, avoid: list[str]) -> di
     if starts and starts.count("i") / len(starts) > 0.4:
         review.append("over 40% of sentences start with 'I'")
     paras = [p for p in text.split("\n\n") if p.strip()]
-    return {"words": words, "characters": chars, "paragraphs": len(paras), "fix": fix, "review": review}
+    return {"words": words, "characters": chars, "paragraphs": len(paras), "fix": fix, "review": review,
+            "cliches": cl["hits"], "cliche_summary": {"by_category": cl["by_category"],
+                                                      "review_per_100_words": cl["review_per_100_words"]}}
 
 
 # ---------------------------------------------------------------- layout
@@ -995,9 +1045,17 @@ def cmd_essay(a):
         if e:
             if not limit:
                 limit, unit = e.get("limit"), e.get("unit", unit)
-    avoid = (state["profile"].get("style") or {}).get("avoid", [])
-    res = essay_check(text, limit, unit, avoid)
+    style = state["profile"].get("style") or {}
+    res = essay_check(text, limit, unit, style.get("avoid", []), style)
     out({"ok": not res["fix"], "limit": limit, "unit": unit, **res}, 0 if not res["fix"] else 1)
+
+
+def cmd_cliches(a):
+    state = load_state(Path(a.state)) if a.state else blank_state()
+    style = state["profile"].get("style") or {}
+    res = detect_cliches(Path(a.file).read_text(encoding="utf-8"), style.get("cliches_extra"), style.get("cliches_allow"))
+    must = [h for h in res["hits"] if h["severity"] == "fix"]
+    out({"ok": not must, **res}, 0 if not must else 1)
 
 
 def cmd_render(a):
@@ -1087,6 +1145,10 @@ def main(argv=None):
     p.add_argument("--limit", type=int)
     p.add_argument("--unit", default="words", choices=["words", "characters"])
     p.set_defaults(fn=cmd_essay)
+
+    p = sub.add_parser("cliches", help="find cliches and AI-sounding phrases in a draft, with line and context")
+    p.add_argument("file")
+    p.set_defaults(fn=cmd_cliches)
 
     p = sub.add_parser("render", help="build Dashboard.xlsx and Story Bank.xlsx")
     p.add_argument("--out", required=True)
