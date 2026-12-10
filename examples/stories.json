@@ -1,0 +1,14 @@
+[
+ {"title": "Teaching 40 pupils to code with no lab", "raw_file_id": "drive-file-id-1", "raw_title": "S01 Coding club",
+  "summary": "Started a weekend coding club at a school with no computer lab; built a browser-based editor so pupils could practise on borrowed phones.",
+  "role": "Founder and lead instructor", "actions": "Built the editor, wrote 12 lessons, trained two volunteers",
+  "outcome": "40 pupils finished; 9 entered a regional competition", "themes": ["leadership", "community-impact", "education"],
+  "prompt_types": ["personal-statement", "motivation-letter", "scholarship-essay"], "track_relevance": {"T1": "high", "T2": "medium"},
+  "strength": 4, "gaps": []},
+ {"title": "Breaking our own agent framework", "raw_file_id": "drive-file-id-2", "raw_title": "S02 Capstone red team",
+  "summary": "In a capstone on autonomous security agents, found that the agent could be steered by text planted in scanned files.",
+  "role": "Co-lead, built the attack harness", "actions": "Designed 30 injection tests; added a verification step",
+  "outcome": "", "themes": ["research", "security", "setback"],
+  "prompt_types": ["sop", "research-proposal"], "track_relevance": {"T1": "medium", "T2": "high"},
+  "strength": 4, "gaps": ["What changed after the fix, in numbers?"]}
+]

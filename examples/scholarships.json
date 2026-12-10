@@ -1,0 +1,3 @@
+[{"name": "Example Foundation Scholars Programme", "provider": "Example Foundation", "tracks": ["T1"], "eligible": "check",
+  "covers": "Tuition, living stipend, travel", "deadline": "2027-01-20", "linked_programs": ["P001"],
+  "url": "https://example.org/foundation", "sources": [{"url": "https://example.org/foundation", "checked": "2026-12-02", "about": "eligibility, deadline"}]}]

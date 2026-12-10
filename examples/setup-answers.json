@@ -1,0 +1,43 @@
+{
+  "name": "Ama Mensah",
+  "email": "ama@example.com",
+  "nationality": "Ghanaian",
+  "current_institution": "Example University, BSc Computer Science (2027)",
+  "intake_year": 2027,
+  "tracks": [
+    {
+      "level": "masters",
+      "field": "Computer Science",
+      "continents": [
+        "Europe",
+        "Asia"
+      ]
+    },
+    {
+      "level": "phd",
+      "field": "Cyber Security",
+      "continents": [
+        "North America",
+        "Europe"
+      ],
+      "weights": {
+        "fit": 0.45
+      }
+    }
+  ],
+  "budget": {
+    "currency": "USD",
+    "max_tuition_per_year": 5000,
+    "max_living_per_year": 15000
+  },
+  "constraints": {
+    "needs_full_funding": false,
+    "english_medium_degree": true
+  },
+  "style": {
+    "avoid": [
+      "\u2014"
+    ],
+    "notes": "Plain, direct sentences. British spelling."
+  }
+}

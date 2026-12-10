@@ -1,0 +1,62 @@
+# How it works
+
+## Where the data lives
+
+The real data is four JSON files in `_system`:
+
+| File | Holds |
+|---|---|
+| `profile.json` | Applicant basics, intake year, tracks (level, field, continents, countries, weights), budget, constraints, style rules, writing sample list, Drive folder IDs |
+| `stories.json` | The story bank |
+| `programs.json` | Programmes, scholarships and checklist items |
+| `people.json` | Recommenders and their assignments |
+
+The Dashboard and Story Bank sheets are **views** rebuilt from these files every time something
+changes. Why not keep the data in the Sheets? Because the Drive connector can't edit a Sheet's
+cells, only replace the whole file, and reading a Sheet back gives text that isn't reliable enough
+to rebuild data from. JSON read and written whole is exact. Hand edits to the Dashboard's Status and
+Notes columns are read back before each rebuild, so those still work.
+
+## One run, step by step
+
+1. Find the root folder and `_system` in Drive.
+2. Read the JSON files the skill needs and save them to a local working folder.
+3. Run `grad.py` commands on that folder: upsert, set, rank, checklist, validate.
+4. Upload the changed JSON files (new file first, then the old one moves to `_system/_old`).
+5. Render and upload the Dashboard and Story Bank the same way.
+
+## Why scripts for some parts
+
+Claude gathers facts and makes judgements (fit, reputation). `grad.py` does what must come out the
+same every time: ranking from weights, deadline maths, checklist generation, validation, rendering
+and essay checks. That makes the ranking explainable (each programme's `score_breakdown` shows
+every component) and testable.
+
+## Ranking
+
+Each track has six weighted components: funding, research fit, cost, reputation, location and
+deadline. Defaults differ by level (funding first for master's, fit first for PhDs) and the
+applicant's priorities shift them. Unknown funding uses a regional prior (a US PhD of unknown
+funding is probably funded; a master's probably isn't) until research confirms it. Closed
+programmes and, if the applicant needs full funding, unfunded ones are excluded but still listed
+with the reason. Full details: `skills/school-research/references/research-rubric.md`.
+
+## The essay pipeline
+
+```
+story bank ──► plan (anchor + supporting stories, structure)
+                 │
+programme facts ─┤
+writing samples ─┤
+                 ▼
+             writer agent ──► draft ──► essay-check ──► critic agent
+                 ▲                                        │
+                 └──────────── fixes ◄────────────────────┘
+                                 │
+                                 ▼
+                 fact check against stories ──► Google Doc vN
+```
+
+The writer sees only its brief: no web, no other essays, no unrelated stories. The critic never
+sees the plan or samples, so it judges the draft as a reader would. Claude itself does the final
+fact check, because the writer and critic can both miss an invented detail.

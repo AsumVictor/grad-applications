@@ -1,0 +1,219 @@
+"""Tests for shared/grad.py. Run: python -m pytest -q"""
+import datetime as dt
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "shared"))
+import grad  # noqa: E402
+
+EX = ROOT / "examples"
+FIXED_TODAY = dt.date(2026, 12, 10)
+
+
+@pytest.fixture(autouse=True)
+def fixed_today(monkeypatch):
+    monkeypatch.setattr(grad, "TODAY", FIXED_TODAY)
+
+
+def run(state, *args, ok_codes=(0,)):
+    """Run the CLI in-process and return its JSON."""
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        try:
+            grad.main(["--state", str(state), *args])
+            code = 0
+        except SystemExit as e:
+            code = e.code
+    assert code in ok_codes, buf.getvalue()
+    return json.loads(buf.getvalue())
+
+
+@pytest.fixture
+def state(tmp_path):
+    run(tmp_path, "init", "--profile", str(EX / "setup-answers.json"))
+    run(tmp_path, "upsert", "program", "--json", str(EX / "programs.json"))
+    run(tmp_path, "upsert", "scholarship", "--json", str(EX / "scholarships.json"))
+    run(tmp_path, "upsert", "story", "--json", str(EX / "stories.json"))
+    run(tmp_path, "upsert", "recommender", "--json", str(EX / "recommenders.json"))
+    return tmp_path
+
+
+def test_init_assigns_tracks_and_layout(tmp_path):
+    res = run(tmp_path, "init", "--profile", str(EX / "setup-answers.json"))
+    prof = json.loads((tmp_path / "profile.json").read_text())
+    assert [t["id"] for t in prof["tracks"]] == ["T1", "T2"]
+    assert res["layout"]["root"] == "Graduate Applications 2027"
+    assert "4 Masters - Computer Science" in res["layout"]["folders"]
+    assert "4 PhD - Cyber Security" in res["layout"]["folders"]
+
+
+def test_init_refuses_to_overwrite(tmp_path):
+    run(tmp_path, "init", "--profile", str(EX / "setup-answers.json"))
+    res = run(tmp_path, "init", "--profile", str(EX / "setup-answers.json"), ok_codes=(2,))
+    assert "already exists" in res["error"]
+
+
+def test_init_rejects_bad_continent(tmp_path):
+    bad = {"intake_year": 2027, "tracks": [{"level": "phd", "field": "CS", "continents": ["Antarctica"]}]}
+    res = run(tmp_path, "init", "--profile", json.dumps(bad), ok_codes=(1,))
+    assert any("unknown continents" in p for p in res["problems"])
+
+
+def test_upsert_program_dedupes_by_school_program_track(state):
+    again = json.loads((EX / "programs.json").read_text())[:1]
+    again[0]["deadline"] = "2027-02-10"
+    res = run(state, "upsert", "program", "--json", json.dumps(again))
+    assert res["items"] == [{"id": "P001", "result": "updated"}]
+    progs = json.loads((state / "programs.json").read_text())["programs"]
+    assert len(progs) == 4
+    assert progs[0]["deadline"] == "2027-02-10"
+    assert progs[0]["sources"]  # merge kept the other fields
+
+
+def test_rank_excludes_closed_and_orders_by_score(state):
+    res = run(state, "rank")
+    t2 = res["tracks"]["T2"]
+    assert [x["id"] for x in t2["ranked"]] == ["P003"]
+    assert t2["excluded"][0]["id"] == "P004"
+    assert "closed" in t2["excluded"][0]["why"][0]
+    t1 = res["tracks"]["T1"]
+    scores = [x["score"] for x in t1["ranked"]]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_custom_weight_changes_ranking(state):
+    # P001: better fit and reputation; P002: full funding. Funding-heavy weights favour P002,
+    # fit-heavy weights favour P001.
+    run(state, "profile", "--set", 'tracks=' + json.dumps([
+        {"id": "T1", "level": "masters", "field": "Computer Science", "continents": ["Europe", "Asia"],
+         "weights": {"fit": 5, "funding": 0, "cost": 0, "reputation": 1, "location": 1, "deadline": 0}},
+        {"id": "T2", "level": "phd", "field": "Cyber Security", "continents": ["North America", "Europe"]}]))
+    res = run(state, "rank")
+    assert res["tracks"]["T1"]["ranked"][0]["id"] == "P001"
+
+
+def test_unknown_phd_funding_uses_regional_prior():
+    track = {"level": "phd"}
+    us = grad.funding_component({"funding": {"type": "unknown"}, "continent": "North America"}, track, [])[0]
+    asia = grad.funding_component({"funding": {"type": "unknown"}, "continent": "Asia"}, track, [])[0]
+    ms = grad.funding_component({"funding": {"type": "unknown"}, "continent": "North America"}, {"level": "masters"}, [])[0]
+    assert us > asia > ms
+
+
+def test_needs_full_funding_excludes_unfunded():
+    p = {"id": "P1", "funding": {"type": "none"}, "deadline": "2027-03-01"}
+    s = grad.score_program(p, {"level": "masters"}, {"constraints": {"needs_full_funding": True}}, [])
+    assert s["excluded"]
+
+
+def test_checklist_sync_is_idempotent(state):
+    first = run(state, "checklist")
+    second = run(state, "checklist")
+    assert first["added"] and second["added"] == []
+    items = json.loads((state / "programs.json").read_text())["checklist"]
+    p3 = [c for c in items if c["program"] == "P003"]
+    kinds = sorted(c["kind"] for c in p3)
+    assert kinds.count("letter") == 3 and kinds.count("essay") == 2 and "fee" in kinds
+
+
+def test_deadlines_groups_items_and_lists_closed(state):
+    run(state, "checklist")
+    run(state, "assign", "R1", "--to", "P003")
+    res = run(state, "deadlines", "--within", "14")
+    soon = {r["id"]: r for r in res["due_soon"]}
+    assert soon["P003"]["open_items"] == 9
+    assert [c["id"] for c in res["closed"]] == ["P004"]
+    assert not any(r["id"].startswith("C") for r in res["overdue"])  # closed programme's items stay quiet
+    assert any("not been asked" in w for w in res["warnings"])
+
+
+def test_done_items_drop_out(state):
+    run(state, "checklist")
+    items = json.loads((state / "programs.json").read_text())["checklist"]
+    cid = next(c["id"] for c in items if c["program"] == "P003" and c["kind"] == "fee")
+    run(state, "set", cid, "--set", "status=done")
+    res = run(state, "deadlines")
+    p3 = next(r for r in res["due_soon"] if r["id"] == "P003")
+    assert p3["open_items"] == 8
+
+
+def test_validate_flags_stale_source_and_two_tracks(state):
+    res = run(state, "validate")
+    assert res["fix"] == []
+    joined = " ".join(res["review"])
+    assert "re-check" in joined and "more than one track" in joined
+
+
+def test_validate_catches_bad_refs(state):
+    run(state, "upsert", "check", "--json", '{"program": "P999", "item": "x"}', ok_codes=(1,))
+    res = run(state, "validate", ok_codes=(1,))
+    assert any("unknown P999" in f for f in res["fix"])
+
+
+def test_story_selection_prefers_track_and_prompt(state):
+    res = run(state, "stories", "--track", "T2", "--prompt-type", "sop")
+    assert res["stories"][0]["id"] == "S02"
+    res = run(state, "stories", "--track", "T1", "--prompt-type", "motivation-letter")
+    assert res["stories"][0]["id"] == "S01"
+
+
+def test_use_records_once(state):
+    run(state, "use", "--stories", "S01", "--program", "P001", "--essay", "E1")
+    run(state, "use", "--stories", "S01", "--program", "P001", "--essay", "E1")
+    s = json.loads((state / "stories.json").read_text())["stories"][0]
+    assert s["used_in"] == [{"program": "P001", "essay": "E1"}]
+
+
+def test_essay_check(state, tmp_path):
+    f = tmp_path / "e.md"
+    f.write_text("Ever since I was a child I loved computers \u2014 and [SCHOOL] is great.\n\nI built a thing.")
+    res = run(state, "essay-check", str(f), "--program", "P003", "--essay", "E1", ok_codes=(1,))
+    assert res["limit"] == 1000
+    assert any("\u2014" in x for x in res["fix"]) and any("[SCHOOL]" in x for x in res["fix"])
+    assert any("ever since i was a child" in x for x in res["review"])
+    f.write_text(" ".join(["word"] * 1001))
+    res = run(state, "essay-check", str(f), "--limit", "1000", ok_codes=(1,))
+    assert any("over the 1000 limit by 1" in x for x in res["fix"])
+
+
+def test_pages_limit_is_not_counted_as_words(state, tmp_path):
+    f = tmp_path / "e.md"
+    f.write_text("A short letter.")
+    res = run(state, "essay-check", str(f), "--program", "P004", "--essay", "E1")
+    assert any("pages" in x for x in res["review"])
+
+
+def test_render_builds_both_workbooks(state, tmp_path):
+    from openpyxl import load_workbook
+    run(state, "checklist")
+    res = run(state, "render", "--out", str(tmp_path / "render"))
+    dash = load_workbook(res["files"][0])
+    assert dash.sheetnames == ["Overview", "Rank Masters - Computer Science", "Rank PhD - Cyber Security",
+                               "Checklist", "Deadlines", "Scholarships", "Recommenders", "Sources", "Profile"]
+    assert dash["Checklist"].max_row > 20
+    bank = load_workbook(res["files"][1])
+    assert bank["Stories"]["A2"].value == "S01"
+
+
+def test_folder_name_is_drive_safe(state):
+    res = run(state, "folder-name", "P003")
+    assert res == {"ok": True, "parent": "4 PhD - Cyber Security", "name": "Westfield University - PhD Computer Science Security"}
+
+
+def test_skill_copies_are_in_sync():
+    r = subprocess.run([sys.executable, str(ROOT / "tools/sync_shared.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout
+
+
+def test_every_skill_has_frontmatter():
+    for skill in (ROOT / "skills").iterdir():
+        text = (skill / "SKILL.md").read_text()
+        assert text.startswith("---\nname: " + skill.name + "\n"), skill.name
+        assert "description:" in text.split("---")[1]
