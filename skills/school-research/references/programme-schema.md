@@ -47,11 +47,19 @@
      "rule": {"type": "manual", "status": "met", "note": "English-medium degree"}}
   ],
   "rules": ["Do not contact faculty directly"],
+  "cv_focus": ["security", "ml", "research"],
+  "cv_format": "standard",
+  "cv_max_pages": 2,
+  "upload_rules": ["PDF only", "No password-protected files"],
   "status": "researching",
   "sources": [{"url": "https://...", "checked": "2026-12-10", "about": "deadline, fee, requirements"}],
   "notes": ""
 }
 ```
+
+`cv_focus`: three to six tags (see the autopilot's cv-schema tag list) describing what this
+programme cares about; the tailored CV leads with entries that match. `cv_format`: `standard`,
+`academic` or `europass` when the programme asks for one. `cv_max_pages`: its page limit, if any.
 
 `eligibility` rule types: `study_level_in` (levels), `graduation_not_before` (date),
 `graduation_by` (date), `min_years_completed` (years, by, masters_meet), `nationality_in` /

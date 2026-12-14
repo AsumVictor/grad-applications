@@ -94,6 +94,7 @@ summer research pages and national schemes. Record each like a programme, plus:
 - `rules`: conduct rules such as "do not contact faculty directly". Faculty matching then guides only
   which research areas to choose, never outreach.
 - `deadline_note`: the time and time zone when the page gives one.
+- `cv_format`, `cv_max_pages` and `upload_rules` when the page specifies the CV or file format.
 
 Fit for summer programmes is the overlap between the applicant's work and the participating labs or
 listed projects. Many deadlines fall from November to February, months before the summer, so flag
@@ -120,7 +121,8 @@ top 8 per track). Mention any "same school on two tracks" warning from validate.
 
 For each shortlisted programme:
 
-1. `grad.py set P003 --set status=shortlisted`
+1. `grad.py set P003 --set status=shortlisted --set 'cv_focus=["security","ml","research"]'`
+   (tags for what the programme values, so the tailored CV leads with matching work)
 2. Create its folder (references/drive.md, "Folders for programmes and scholarships").
 3. Write a **Brief** Doc into it from references/brief-template.md.
 4. For PhDs, a **Faculty Notes** Doc: each matched professor, the overlapping papers, and what the

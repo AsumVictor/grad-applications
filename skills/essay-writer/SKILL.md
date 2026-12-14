@@ -91,7 +91,11 @@ Before saving, read the final draft against the story entries and programme fact
 2. Upload the Markdown as a Google Doc into the programme's folder (references/drive.md, "Writing a
    Doc"). Create the folder first if the programme has no `folder_id`. An earlier version moves into
    the folder's `_old`.
-3. Record it:
+3. If the programme wants a PDF upload, or limits length in pages, make the PDF and check it:
+   `grad.py pdf <final.md> --out <file.pdf> --title "<essay title>" --name "<applicant name>" --max-pages <n>`.
+   Over the limit: shorten (cut words, keep the type size) and rebuild. Upload the PDF next to the
+   Doc (`contentMimeType` `application/pdf`, conversion off).
+4. Record it:
    `grad.py use --stories S02 S05 --program P003 --essay E1` and set the checklist item
    (`ref` = `essay:E1`) to `drafting`. Upload the changed JSON files and the Dashboard.
 

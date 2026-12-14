@@ -41,6 +41,18 @@ funding is probably funded; a master's probably isn't) until research confirms i
 programmes and, if the applicant needs full funding, unfunded ones are excluded but still listed
 with the reason. Full details: `skills/school-research/references/research-rubric.md`.
 
+## Tailored CVs
+
+`cv.json` holds the master CV as structured entries, each with a kind (research, work, teaching,
+leadership, volunteer) and tags. For a programme, `grad.py cv` scores each entry by how many tags
+match the programme's `cv_focus`, weighted by kind for the track (research counts most for PhD and
+summer research), picks the best, and renders a PDF. If the PDF is over the page limit, it removes
+the least relevant content (a project, an award, a bullet, an entry) and renders again. It never
+shrinks the type below 10 pt.
+
+If the applicant gave their own CV template, the template spec in `cv.json` fixes the section
+headings and order, entry layout, dates, header and font; tailoring only fills it.
+
 ## Eligibility
 
 Each programme stores its eligibility criteria as rules (`study_level_in`, `graduation_not_before`,

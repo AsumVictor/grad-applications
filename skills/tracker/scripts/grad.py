@@ -73,6 +73,7 @@ STATE_FILES = {
     "stories": "stories.json",
     "programs": "programs.json",
     "people": "people.json",
+    "cv": "cv.json",
 }
 
 CLICHE_FILE = Path(__file__).with_name("cliches.json")
@@ -98,6 +99,7 @@ def blank_state() -> dict:
         "stories": {"version": VERSION, "stories": []},
         "programs": {"version": VERSION, "programs": [], "scholarships": [], "checklist": []},
         "people": {"version": VERSION, "recommenders": []},
+        "cv": {"version": VERSION},
     }
 
 
@@ -838,6 +840,438 @@ def layout_plan(profile: dict) -> dict:
     }
 
 
+
+# ---------------------------------------------------------------- CV (tailored per programme)
+
+CV_KIND_WEIGHT = {
+    "phd": {"research": 3.0, "teaching": 1.0, "work": 1.0, "leadership": 0.5, "volunteer": 0.5},
+    "summer": {"research": 3.0, "work": 1.5, "teaching": 0.8, "leadership": 0.5, "volunteer": 0.5},
+    "masters": {"research": 1.5, "work": 2.0, "leadership": 1.0, "teaching": 1.0, "volunteer": 0.5},
+}
+CV_LIMITS = {  # max_pages -> how much to start with before fitting
+    1: {"experience": 4, "projects": 2, "awards": 4, "bullets": 2},
+    2: {"experience": 7, "projects": 4, "awards": 8, "bullets": 3},
+}
+CV_FORMATS = ["standard", "academic", "europass"]
+
+
+def cv_focus(p: dict, track: dict) -> set:
+    focus = {t.lower() for t in (p.get("cv_focus") or [])}
+    if not focus:
+        focus = {w.lower() for w in re.findall(r"[a-zA-Z]+", track.get("field", "")) if len(w) > 2}
+    return focus
+
+
+def _end_year(item: dict) -> int:
+    e = str(item.get("end") or "")
+    if e.lower() in ("present", "now", "current", ""):
+        return TODAY.year + 1
+    m = re.search(r"\d{4}", e)
+    return int(m.group(0)) if m else 0
+
+
+def score_cv_item(item: dict, focus: set, level: str) -> float:
+    tags = {t.lower() for t in item.get("tags", [])}
+    s = 2.0 * len(tags & focus)
+    s += CV_KIND_WEIGHT.get(level, CV_KIND_WEIGHT["masters"]).get(item.get("kind", "work"), 0.5)
+    s += max(0, 3 - (TODAY.year - _end_year(item))) * 0.3   # recent work counts a little more
+    s += float(item.get("priority", 0))
+    return round(s, 2)
+
+
+def select_cv(cv: dict, p: dict, track: dict, limits: dict) -> dict:
+    level = track.get("level", "masters")
+    focus = cv_focus(p, track)
+
+    def pick(items, n):
+        scored = sorted(((score_cv_item(i, focus, level), idx, i) for idx, i in enumerate(items)), key=lambda x: (-x[0], x[1]))
+        chosen = [dict(i, _score=sc) for sc, _, i in scored[:n]]
+        chosen.sort(key=lambda i: -_end_year(i))      # show newest first
+        for c in chosen:
+            c["bullets"] = (c.get("bullets") or [])[:limits["bullets"]]
+        return chosen, [dict(i, _score=sc) for sc, _, i in scored[n:]]
+
+    exp, exp_left = pick(cv.get("experience", []), limits["experience"])
+    proj, proj_left = pick(cv.get("projects", []), limits["projects"])
+    awards = sorted(cv.get("awards", []), key=lambda a: (-(2 * len({t.lower() for t in a.get("tags", [])} & focus)), -int(a.get("year") or 0)))
+    return {"experience": exp, "projects": proj, "awards": awards[:limits["awards"]],
+            "dropped": [i.get("id") or i.get("title") for i in exp_left + proj_left], "focus": sorted(focus)}
+
+
+def _dates(start, end) -> str:
+    start, end = str(start or ""), str(end or "")
+    if start and start == end:
+        return start
+    return " to ".join(x for x in (start, end) if x)
+
+
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+TEMPLATE_SOURCES = ["education", "experience", "projects", "awards", "publications", "skills", "languages"]
+TEMPLATE_FIELDS = {"title", "org", "location", "dates", "degree", "field", "school", "gpa"}
+
+
+def fmt_date(s, style: str | None) -> str:
+    """Format '2023-08' (or '2023', 'present', '2027-12 (expected)') per the template's date style."""
+    s = str(s or "")
+    if not style or not s:
+        return s
+    m = re.match(r"(\d{4})(?:-(\d{2}))?(.*)$", s)
+    if not m:
+        return s if style != "Mon YYYY" else s.capitalize()
+    y, mo, rest = m.group(1), m.group(2), m.group(3)
+    if style == "YYYY" or not mo:
+        core = y
+    elif style == "Mon YYYY":
+        core = f"{MONTHS[int(mo) - 1]} {y}"
+    elif style == "MM/YYYY":
+        core = f"{mo}/{y}"
+    else:
+        core = f"{y}-{mo}"
+    return core + rest
+
+
+def validate_template(t: dict) -> list[str]:
+    errs = []
+    if not t.get("sections"):
+        errs.append("template has no sections")
+    for i, sec in enumerate(t.get("sections", [])):
+        if not sec.get("heading"):
+            errs.append(f"template section {i + 1} has no heading")
+        if sec.get("source") not in TEMPLATE_SOURCES:
+            errs.append(f"template section '{sec.get('heading')}' has source '{sec.get('source')}'; use one of {TEMPLATE_SOURCES}")
+    for key in ("entry", "education_entry"):
+        for f in re.findall(r"{(\w+)}", t.get(key, "")):
+            if f not in TEMPLATE_FIELDS:
+                errs.append(f"template {key} uses unknown field {{{f}}}; use {sorted(TEMPLATE_FIELDS)}")
+    if t.get("date_format") and t["date_format"] not in ("Mon YYYY", "MM/YYYY", "YYYY-MM", "YYYY"):
+        errs.append("template date_format must be Mon YYYY, MM/YYYY, YYYY-MM or YYYY")
+    if t.get("font") and t["font"] not in ("Helvetica", "Times", "Courier"):
+        errs.append(f"template font '{t['font']}' isn't available; use Helvetica, Times or Courier (the closest PDF base fonts)")
+    return errs
+
+
+def template_sections(cv: dict, sel: dict, t: dict) -> list[tuple[str, list[dict]]]:
+    """Sections exactly as the user's template defines them: same headings, same order."""
+    ds = t.get("date_format")
+    sep = t.get("date_separator", " to ")
+
+    def dates(a, b):
+        a, b = fmt_date(a, ds), fmt_date(b, ds)
+        return a if a and a == b else sep.join(x for x in (a, b) if x)
+
+    def line(pattern, vals):
+        txt = pattern
+        for k in TEMPLATE_FIELDS:
+            txt = txt.replace("{" + k + "}", str(vals.get(k) or ""))
+        txt = re.sub(r"\s*([|,\-:])\s*(?=\1|$)", "", txt)    # drop separators left by empty fields
+        return re.sub(r"^[\s|,\-:]+|[\s|,\-:]+$", "", re.sub(r"\s{2,}", " ", txt))
+
+    inline = t.get("dates", "right") == "inline"
+    out = []
+    for sec in t["sections"]:
+        src, entries = sec["source"], []
+        if src == "education":
+            for e in cv.get("education", []):
+                d = dates(e.get("start"), e.get("end"))
+                vals = {**e, "dates": d, "title": ", ".join(x for x in (e.get("degree"), e.get("field")) if x)}
+                head = line(t.get("education_entry", "{degree}, {field} | {school}, {location}"), vals)
+                bullets = ([f"GPA {e['gpa']}"] if e.get("gpa") and "{gpa}" not in t.get("education_entry", "") else []) + e.get("details", [])
+                entries.append({"line": head, "dates": "" if inline else d, "bullets": bullets})
+        elif src in ("experience", "projects"):
+            kinds = set(sec.get("kinds") or [])
+            pool = sel["experience"] if src == "experience" else sel["projects"]
+            for i in pool:
+                if kinds and i.get("kind") not in kinds:
+                    continue
+                d = dates(i.get("start"), i.get("end"))
+                entries.append({"line": line(t.get("entry", "{title} | {org}, {location}"), {**i, "dates": d}),
+                                "dates": "" if inline else d, "bullets": i.get("bullets", [])})
+        elif src == "awards":
+            entries = [{"line": " ".join(x for x in (a.get("title"), f"({a['detail']})" if a.get("detail") else "") if x),
+                        "dates": str(a.get("year", "")), "bullets": []} for a in sel["awards"]]
+        elif src == "publications":
+            entries = [{"line": x.get("citation", ""), "dates": "", "bullets": []} for x in cv.get("publications", [])]
+        elif src == "skills":
+            entries = [{"line": f"**{k}**: {', '.join(v)}", "dates": "", "bullets": []} for k, v in (cv.get("skills") or {}).items()]
+        elif src == "languages":
+            entries = [{"line": f"**{l.get('language')}**: {l.get('level', '')}", "dates": "", "bullets": []} for l in cv.get("languages", [])]
+        out.append((sec["heading"], [{"title": "", "sub": "", "text": e["line"], "dates": e["dates"], "bullets": e["bullets"]}
+                                     for e in entries]))
+    return out
+
+
+def cv_sections(cv: dict, sel: dict, level: str, fmt: str) -> list[tuple[str, list[dict]]]:
+    """Ordered (heading, entries). Entry: {title, sub, dates, bullets, text}."""
+    if fmt == "template":
+        return template_sections(cv, sel, cv["template"])
+    def ent(i):
+        return {"title": i.get("title", ""), "sub": ", ".join(x for x in (i.get("org"), i.get("location")) if x),
+                "dates": _dates(i.get("start"), i.get("end")),
+                "bullets": i.get("bullets", []), "text": i.get("detail", "")}
+    edu = []
+    for e in cv.get("education", []):
+        line = ", ".join(x for x in (e.get("degree"), e.get("field")) if x)
+        extra = []
+        if e.get("gpa"):
+            extra.append(f"GPA {e['gpa']}")
+        extra += e.get("details", [])
+        edu.append({"title": line, "sub": ", ".join(x for x in (e.get("school"), e.get("location")) if x),
+                    "dates": _dates(e.get("start"), e.get("end")),
+                    "bullets": extra, "text": ""})
+    research = [ent(i) for i in sel["experience"] if i.get("kind") == "research"]
+    other = [ent(i) for i in sel["experience"] if i.get("kind") != "research"]
+    projects = [ent(i) for i in sel["projects"]]
+    pubs = [{"title": "", "sub": "", "dates": str(x.get("year", "")), "bullets": [], "text": x.get("citation", "")}
+            for x in cv.get("publications", [])]
+    awards = [{"title": a.get("title", ""), "sub": a.get("detail", ""), "dates": str(a.get("year", "")), "bullets": [], "text": ""}
+              for a in sel["awards"]]
+    skills = [{"title": k, "sub": "", "dates": "", "bullets": [], "text": ", ".join(v)} for k, v in (cv.get("skills") or {}).items()]
+    langs = [{"title": l.get("language", ""), "sub": "", "dates": "", "bullets": [], "text": l.get("level", "")}
+             for l in cv.get("languages", [])]
+    if fmt == "europass":
+        return [("Education and training", edu), ("Work experience", research + other), ("Projects", projects),
+                ("Publications", pubs), ("Honours and awards", awards), ("Language skills", langs), ("Digital skills", skills)]
+    if fmt == "academic" or level in ("phd", "summer"):
+        return [("Education", edu), ("Research experience", research), ("Publications", pubs), ("Projects", projects),
+                ("Experience", other), ("Honours and awards", awards), ("Skills", skills), ("Languages", langs)]
+    return [("Education", edu), ("Experience", research + other), ("Projects", projects), ("Honours and awards", awards),
+            ("Publications", pubs), ("Skills", skills), ("Languages", langs)]
+
+
+def cv_markdown(cv: dict, sections) -> str:
+    head = cv_header_lines(cv)
+    out = [f"# {head[0]}", *head[1:], ""]
+    for head, entries in sections:
+        if not entries:
+            continue
+        out.append(f"## {head}")
+        for e in entries:
+            line = ", ".join(x for x in (f"**{e['title']}**" if e["title"] else "", e["sub"]) if x)
+            if e["text"]:
+                line = (line + ": " if line else "") + e["text"]
+            if e["dates"]:
+                line += f" ({e['dates']})"
+            out.append(line)
+            out += [f"- {b}" for b in e["bullets"]]
+            out.append("")
+    return "\n".join(out).strip() + "\n"
+
+
+def _pdf_styles(font: str = "Helvetica", size: float = 10.5):
+    from reportlab.lib.styles import ParagraphStyle
+    bold = {"Helvetica": "Helvetica-Bold", "Times": "Times-Bold", "Courier": "Courier-Bold"}[font]
+    regular = {"Helvetica": "Helvetica", "Times": "Times-Roman", "Courier": "Courier"}[font]
+    size = max(10.0, float(size))          # body text never below 10 pt
+    base = ParagraphStyle("b", fontName=regular, fontSize=size, leading=size * 1.28)
+    return {
+        "name": ParagraphStyle("n", parent=base, fontName=bold, fontSize=size + 6.5, leading=size + 10.5),
+        "contact": ParagraphStyle("c", parent=base, fontSize=9.5, leading=12, textColor="#333333"),
+        "head": ParagraphStyle("h", parent=base, fontName=bold, fontSize=size + 1, leading=size * 1.4, spaceBefore=7, textColor="#1F3A5F"),
+        "body": base,
+        "bullet": ParagraphStyle("bl", parent=base, leftIndent=12, bulletIndent=2),
+        "date": ParagraphStyle("d", parent=base, alignment=2, textColor="#444444"),
+        "para": ParagraphStyle("p", parent=base, fontSize=11, leading=15, spaceAfter=8),
+        "title": ParagraphStyle("t", parent=base, fontName=bold, fontSize=size + 2.5, leading=size * 1.6, spaceAfter=6),
+    }
+
+
+def _esc(s: str) -> str:
+    s = str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
+
+
+def _build_pdf(path: Path, flow, title: str) -> int:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import cm
+    from reportlab.platypus import SimpleDocTemplate
+    pages = {"n": 0}
+
+    def count(canvas, doc):
+        pages["n"] = doc.page
+    doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=1.8 * cm,
+                            bottomMargin=1.8 * cm, title=title)
+    doc.build(flow, onFirstPage=count, onLaterPages=count)
+    return pages["n"]
+
+
+def cv_header_lines(cv: dict) -> list[str]:
+    c = cv.get("contact") or {}
+    t = cv.get("template") if cv.get("_use_template") else None
+    if t and t.get("header"):
+        vals = {"name": c.get("name", ""), "email": c.get("email", ""), "phone": c.get("phone", ""),
+                "location": c.get("location", ""), "links": " | ".join(c.get("links", []))}
+        lines = []
+        for raw in t["header"].split("\n"):
+            for k, v in vals.items():
+                raw = raw.replace("{" + k + "}", v)
+            raw = re.sub(r"(\s*\|\s*){2,}", " | ", raw).strip(" |")
+            if raw:
+                lines.append(raw)
+        return lines
+    return [c.get("name", ""), " | ".join(x for x in (c.get("email"), c.get("phone"), c.get("location"), *c.get("links", [])) if x)]
+
+
+def cv_pdf(cv: dict, sections, path: Path) -> int:
+    from reportlab.platypus import HRFlowable, Paragraph, Spacer, Table, TableStyle
+    t = cv.get("template") if cv.get("_use_template") else {}
+    st = _pdf_styles(t.get("font", "Helvetica"), t.get("font_size", 10.5))
+    c = cv.get("contact") or {}
+    head = cv_header_lines(cv)
+    flow = [Paragraph(_esc(head[0]), st["name"])] + [Paragraph(_esc(x), st["contact"]) for x in head[1:]]
+    for head, entries in sections:
+        if not entries:
+            continue
+        flow += [Paragraph(_esc(head), st["head"]), HRFlowable(width="100%", thickness=0.6, color="#1F3A5F", spaceAfter=3)]
+        for e in entries:
+            left = ", ".join(x for x in (f"<b>{_esc(e['title'])}</b>" if e["title"] else "", _esc(e["sub"])) if x)
+            if e["text"]:
+                left = (left + ": " if left else "") + _esc(e["text"])
+            t = Table([[Paragraph(left, st["body"]), Paragraph(_esc(e["dates"]), st["date"])]], colWidths=["78%", "22%"])
+            t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                   ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 1),
+                                   ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
+            flow.append(t)
+            flow += [Paragraph(_esc(b), st["bullet"], bulletText="•") for b in e["bullets"]]
+            flow.append(Spacer(1, 2))
+    return _build_pdf(path, flow, f"CV {c.get('name', '')}")
+
+
+def build_cv(state: dict, pid: str, outdir: Path, fmt: str | None, max_pages: int | None) -> dict:
+    cv = state["cv"]
+    if not cv.get("contact") or not cv.get("education"):
+        fail("cv.json has no contact or education yet; build it from the CV in 3 Documents first")
+    p = find(state["programs"]["programs"], pid) or find(state["programs"]["scholarships"], pid)
+    if not p:
+        fail(f"no programme {pid}")
+    track = track_by_id(state["profile"], p.get("track", "")) or {"level": "masters", "field": ""}
+    template = cv.get("template")
+    note = ""
+    if template and not fmt:
+        errs = validate_template(template)
+        if errs:
+            fail("the CV template in cv.json is invalid", problems=errs)
+        fmt = "template"
+        if p.get("cv_format") and p.get("cv_format") != "standard":
+            note = (f"{p.get('school') or p.get('name')} asks for a {p['cv_format']} CV; built with your template. "
+                    f"Rebuild with --format {p['cv_format']} if the programme requires its format.")
+    fmt = fmt or p.get("cv_format") or "standard"
+    if fmt not in CV_FORMATS + ["template"]:
+        fail(f"cv format must be one of {CV_FORMATS} (or your template)")
+    cv = dict(cv, _use_template=(fmt == "template"))
+    max_pages = max_pages or p.get("cv_max_pages") or (template or {}).get("max_pages") \
+        or (1 if track.get("level") == "summer" else 2)
+    limits = dict(CV_LIMITS.get(max_pages, CV_LIMITS[2]))
+    outdir.mkdir(parents=True, exist_ok=True)
+    stem = safe_name(f"CV {p.get('school') or p.get('name', pid)}")
+    pdf = outdir / f"{stem}.pdf"
+    trimmed = []
+    for _ in range(40):
+        sel = select_cv(cv, p, track, limits)
+        sections = cv_sections(cv, sel, track.get("level", "masters"), fmt)
+        pages = cv_pdf(cv, sections, pdf)
+        if pages <= max_pages:
+            break
+        # Too long: cut content, never shrink the type. Least relevant first.
+        if limits["projects"] > 1:
+            limits["projects"] -= 1; trimmed.append("one project")
+        elif limits["awards"] > 2:
+            limits["awards"] -= 1; trimmed.append("one award")
+        elif limits["bullets"] > 1:
+            limits["bullets"] -= 1; trimmed.append("bullets per entry")
+        elif limits["experience"] > 2:
+            limits["experience"] -= 1; trimmed.append("one experience entry")
+        else:
+            break
+    md = outdir / f"{stem}.md"
+    md.write_text(cv_markdown(cv, sections), encoding="utf-8")
+    return {"pdf": str(pdf), "markdown": str(md), "pages": pages, "max_pages": max_pages, "format": fmt, "note": note,
+            "fits": pages <= max_pages, "focus": sel["focus"], "dropped": sel["dropped"], "trimmed": trimmed,
+            "included": [i.get("id") or i.get("title") for i in sel["experience"] + sel["projects"]]}
+
+
+def text_pdf(md_text: str, path: Path, title: str = "", name: str = "") -> int:
+    from reportlab.platypus import Paragraph
+    st = _pdf_styles()
+    flow = []
+    if name:
+        flow.append(Paragraph(_esc(name), st["contact"]))
+    if title:
+        flow.append(Paragraph(_esc(title), st["title"]))
+    for para in [x.strip() for x in md_text.split("\n\n") if x.strip()]:
+        if para.startswith("#"):
+            flow.append(Paragraph(_esc(para.lstrip("# ")), st["title"]))
+        elif all(l.strip().startswith(("- ", "* ")) for l in para.splitlines()):
+            flow += [Paragraph(_esc(l.strip()[2:]), st["bullet"], bulletText="•") for l in para.splitlines()]
+        else:
+            flow.append(Paragraph(_esc(" ".join(para.splitlines())), st["para"]))
+    return _build_pdf(path, flow, title or "Document")
+
+
+# ---------------------------------------------------------------- scan and readiness
+
+SCAN_FOLDERS = {"1 Raw Stories": "stories", "2 Writing Samples": "samples", "3 Documents": "documents"}
+DOC_KINDS = ["cv", "cv-template", "transcript", "english-test", "test-score", "passport", "diploma", "certificate", "other"]
+
+
+def scan_files(profile: dict, files: list[dict]) -> dict:
+    seen = (profile.get("drive") or {}).get("seen", {})
+    res = {"new": [], "changed": [], "unchanged": 0}
+    for f in files:
+        key = f.get("id")
+        if not key:
+            continue
+        folder = SCAN_FOLDERS.get(f.get("folder", ""), f.get("folder", "other"))
+        row = {"id": key, "title": f.get("title"), "folder": folder, "modified": f.get("modifiedTime")}
+        if key not in seen:
+            res["new"].append(row)
+        elif str(seen[key]) != str(f.get("modifiedTime")):
+            res["changed"].append(row)
+        else:
+            res["unchanged"] += 1
+    return res
+
+
+def readiness(state: dict) -> list[dict]:
+    pr = state["programs"]
+    prof = state["profile"]
+    docs = {d.get("kind") for d in prof.get("documents", [])}
+    people = state["people"]["recommenders"]
+    rows = []
+    for p in pr["programs"] + pr["scholarships"]:
+        if p.get("status") not in ("shortlisted", "applying"):
+            continue
+        owner_key = "program" if p in pr["programs"] else "scholarship"
+        items = [c for c in pr["checklist"] if c.get(owner_key) == p["id"]]
+        done, drafted, ready, you = [], [], [], []
+        for c in items:
+            st, kind = c.get("status", "todo"), c.get("kind")
+            if st in ("done", "submitted", "n/a"):
+                done.append(c["item"])
+            elif st in ("drafting", "ready"):
+                drafted.append(c["item"])
+            elif kind == "transcript" and "transcript" in docs:
+                ready.append(c["item"] + " (file in 3 Documents)")
+            elif kind == "test" and ({"english-test", "test-score"} & docs):
+                ready.append(c["item"] + " (score in 3 Documents; check it meets the requirement)")
+            elif kind in ("essay", "cv", "proposal"):
+                drafted.append(c["item"] + " (not drafted yet)")
+            else:
+                you.append(c["item"])
+        letters = []
+        for r in people:
+            for a in r.get("assignments", []):
+                if a.get(owner_key) == p["id"]:
+                    letters.append(f"{r.get('name')}: {a.get('status', 'to-ask')}")
+        elig = evaluate_eligibility(p, prof)["overall"] if p in pr["programs"] else p.get("eligible", "check")
+        d = days_until(p.get("deadline"))
+        rows.append({"id": p["id"], "name": p.get("name") or f"{p.get('school')} - {p.get('program')}",
+                     "deadline": p.get("deadline"), "days_left": d, "eligible": elig,
+                     "done": done, "drafts": drafted, "ready_to_upload": ready, "needs_you": you,
+                     "letters": letters, "complete": not (drafted or ready or you) and bool(items)})
+    rows.sort(key=lambda r: (r["days_left"] is None, r["days_left"] if r["days_left"] is not None else 0))
+    return rows
+
+
 # ---------------------------------------------------------------- rendering (xlsx)
 
 def render(state: dict, outdir: Path) -> list[str]:
@@ -1166,6 +1600,88 @@ def cmd_eligibility(a):
     out({"ok": True, "applicant": applicant_facts(prof), "results": rows, "rule_types": ELIGIBILITY_RULES})
 
 
+def cmd_cv(a):
+    folder = Path(a.state)
+    state = load_state(folder)
+    if a.ids == ["all"]:
+        ids = [p["id"] for p in state["programs"]["programs"] if p.get("status") in ("shortlisted", "applying")]
+    else:
+        ids = a.ids
+    results = []
+    for pid in ids:
+        results.append({"id": pid, **build_cv(state, pid, Path(a.out), a.format, a.max_pages)})
+    bad = [r for r in results if not r["fits"]]
+    out({"ok": not bad, "cvs": results}, 0 if not bad else 1)
+
+
+def cmd_template(a):
+    folder = Path(a.state)
+    state = load_state(folder)
+    if a.json:
+        t = read_json_arg(a.json)
+        errs = validate_template(t)
+        if errs:
+            out({"ok": False, "problems": errs}, 1)
+        state["cv"]["template"] = t
+        written = save_state(folder, state, ["cv"])
+    else:
+        t = state["cv"].get("template")
+        if not t:
+            fail("no template in cv.json yet")
+        errs, written = validate_template(t), []
+        if errs:
+            out({"ok": False, "problems": errs}, 1)
+    out({"ok": True, "headings": [x["heading"] for x in t["sections"]], "entry": t.get("entry"),
+         "date_example": fmt_date("2026-01", t.get("date_format")), "written": written})
+
+
+def cmd_pdf(a):
+    text = Path(a.file).read_text(encoding="utf-8")
+    out_path = Path(a.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    pages = text_pdf(text, out_path, a.title or "", a.name or "")
+    over = a.max_pages and pages > a.max_pages
+    res = {"ok": not over, "pdf": str(out_path), "pages": pages, "max_pages": a.max_pages}
+    if over:
+        res["fix"] = [f"{pages} pages, over the {a.max_pages}-page limit: cut text, don't shrink the type"]
+    out(res, 0 if not over else 1)
+
+
+def cmd_scan(a):
+    folder = Path(a.state)
+    state = load_state(folder)
+    files = read_json_arg(a.files)
+    res = scan_files(state["profile"], files)
+    written = []
+    if a.commit:
+        drive = state["profile"].setdefault("drive", {})
+        seen = drive.setdefault("seen", {})
+        for f in files:
+            if f.get("id"):
+                seen[f["id"]] = f.get("modifiedTime")
+        drive["last_scan"] = dt.datetime.now().isoformat(timespec="minutes")
+        written = save_state(folder, state, ["profile"])
+    out({"ok": True, **res, "written": written})
+
+
+def cmd_doc(a):
+    folder = Path(a.state)
+    state = load_state(folder)
+    if a.kind not in DOC_KINDS:
+        fail(f"kind must be one of {DOC_KINDS}")
+    docs = state["profile"].setdefault("documents", [])
+    docs[:] = [d for d in docs if d.get("file_id") != a.file_id]
+    docs.append({"kind": a.kind, "file_id": a.file_id, "title": a.title, "note": a.note or "", "recorded": TODAY.isoformat()})
+    out({"ok": True, "documents": docs, "written": save_state(folder, state, ["profile"])})
+
+
+def cmd_readiness(a):
+    rows = readiness(load_state(Path(a.state)))
+    out({"ok": True, "programmes": rows,
+         "summary": {"programmes": len(rows), "complete": sum(r["complete"] for r in rows),
+                     "needs_you": sorted({x for r in rows for x in r["needs_you"]})}})
+
+
 def cmd_rank(a):
     folder = Path(a.state)
     state = load_state(folder)
@@ -1278,6 +1794,40 @@ def main(argv=None):
     p = sub.add_parser("eligibility", help="check each programme's eligibility criteria against the applicant's facts")
     p.add_argument("ids", nargs="*")
     p.set_defaults(fn=cmd_eligibility)
+
+    p = sub.add_parser("cv", help="build a tailored CV (PDF + Markdown) per programme, fitted to its page limit")
+    p.add_argument("ids", nargs="+", help="programme IDs, or 'all' for every shortlisted or applying one")
+    p.add_argument("--out", required=True)
+    p.add_argument("--format", choices=CV_FORMATS)
+    p.add_argument("--max-pages", type=int)
+    p.set_defaults(fn=cmd_cv)
+
+    p = sub.add_parser("template", help="save or check the applicant's own CV template (every tailored CV follows it)")
+    p.add_argument("--json", help="template JSON to save (inline, file or -); omit to check the saved one")
+    p.set_defaults(fn=cmd_template)
+
+    p = sub.add_parser("pdf", help="turn a Markdown essay or letter into a PDF and count its pages")
+    p.add_argument("file")
+    p.add_argument("--out", required=True)
+    p.add_argument("--title")
+    p.add_argument("--name", help="applicant name printed at the top")
+    p.add_argument("--max-pages", type=int)
+    p.set_defaults(fn=cmd_pdf)
+
+    p = sub.add_parser("scan", help="compare a Drive file listing with what was processed before")
+    p.add_argument("--files", required=True, help="JSON list of {id, title, modifiedTime, folder}")
+    p.add_argument("--commit", action="store_true", help="remember these files as processed")
+    p.set_defaults(fn=cmd_scan)
+
+    p = sub.add_parser("doc", help="record a document from 3 Documents (CV, transcript, test score...)")
+    p.add_argument("kind")
+    p.add_argument("--file-id", required=True)
+    p.add_argument("--title", required=True)
+    p.add_argument("--note")
+    p.set_defaults(fn=cmd_doc)
+
+    p = sub.add_parser("readiness", help="per programme: what is done, drafted, ready to upload, and what needs the applicant")
+    p.set_defaults(fn=cmd_readiness)
 
     p = sub.add_parser("rank", help="score and rank programmes per track")
     p.add_argument("--dry-run", action="store_true")

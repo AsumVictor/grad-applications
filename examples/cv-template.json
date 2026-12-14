@@ -1,0 +1,20 @@
+{
+ "header": "{name}\n{email} | {phone} | {links}",
+ "sections": [
+  {"heading": "EDUCATION", "source": "education"},
+  {"heading": "RESEARCH EXPERIENCE", "source": "experience", "kinds": ["research"]},
+  {"heading": "PROFESSIONAL EXPERIENCE", "source": "experience", "kinds": ["work"]},
+  {"heading": "SELECTED PROJECTS", "source": "projects"},
+  {"heading": "LEADERSHIP AND SERVICE", "source": "experience", "kinds": ["leadership", "teaching", "volunteer"]},
+  {"heading": "HONOURS AND AWARDS", "source": "awards"},
+  {"heading": "TECHNICAL SKILLS", "source": "skills"}
+ ],
+ "entry": "{title} | {org}, {location}",
+ "education_entry": "{school} | {degree} in {field}",
+ "date_format": "Mon YYYY",
+ "date_separator": " - ",
+ "dates": "right",
+ "font": "Times",
+ "font_size": 11,
+ "max_pages": 1
+}

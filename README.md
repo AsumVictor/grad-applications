@@ -4,7 +4,7 @@ Apply to graduate school with Claude: your stories turned into a story bank, pro
 scholarships researched and ranked for you, every checklist tracked on a dashboard, and strong
 essays drafted from your own experiences in your own voice.
 
-Five Claude skills that work on one folder in your Google Drive. Nothing to deploy and no server:
+Six Claude skills that work on one folder in your Google Drive. Nothing to deploy and no server:
 Claude is the runtime and Drive is the storage.
 
 | Skill | What it does |
@@ -13,6 +13,7 @@ Claude is the runtime and Drive is the storage.
 | [`story-bank`](skills/story-bank/) | Reads your rough stories and turns each into a structured entry: what happened, your role, the result, themes, which prompts it fits. Asks you for the details that are missing instead of inventing them. |
 | [`school-research`](skills/school-research/) | Finds programmes, summer research programmes and scholarships on each track's continents, checks your eligibility for each criterion by criterion, records facts from official pages with sources and dates, matches faculty for PhDs, ranks everything by your priorities, and prepares a folder, brief and checklist for each shortlisted programme. |
 | [`tracker`](skills/tracker/) | Tells you what's due, keeps statuses and checklists current, tracks recommenders and writes their briefs. |
+| [`grad-autopilot`](skills/grad-autopilot/) | Run after you upload files: finds what's new, builds your master CV data and follows your own CV template, then prepares every shortlisted programme (tailored CV PDF fitted to its page limit, checklist, brief, essay drafts and PDFs, recommender briefs) and ends with a readiness report of what only you can do. |
 | [`essay-writer`](skills/essay-writer/) | Plans an essay from your best-fitting stories, has a separate writer draft it in your voice from your writing samples, has a separate critic check it (starting with a cliche check: a detector flags stock and AI-sounding phrases, the critic judges them in context and catches cliched structure and ideas), fact-checks every claim against your stories, and saves it as a Google Doc in that programme's folder. |
 
 ## How it works
@@ -72,11 +73,12 @@ priorities, rankings and folder. Stories, documents, recommenders and scholarshi
 1. Download this repo (green **Code** button, **Download ZIP**) and extract it, or clone it.
 2. Make one ZIP per skill: run `python tools/package.py` (creates `dist/*.zip`), or compress each
    folder under `skills/` yourself.
-3. In Claude, open **Customize > Skills** and upload the five ZIPs.
+3. Turn on code execution in Claude's settings (the skills run Python scripts), then upload the six
+   ZIPs as skills in Claude's skills settings.
 4. Connect **Google Drive** in Claude's connector settings.
 
-**Claude Code:** copy the five folders under `skills/` into `~/.claude/skills/` and
-`pip install openpyxl`. Claude Code needs a Google Drive MCP server for Drive; without one, the
+**Claude Code:** copy the six folders under `skills/` into `~/.claude/skills/` and
+`pip install openpyxl reportlab`. Claude Code needs a Google Drive MCP server for Drive; without one, the
 skills can use a local folder with the same layout.
 
 ## Start
@@ -89,9 +91,17 @@ Then add your stories and writing samples to the folders it creates, and:
 
 > Find PhD programmes for my cyber security track
 
+> I uploaded my stuff
+
 > What's due this week?
 
 > Write the statement of purpose for Westfield
+
+## Automatic, as far as Claude can be
+
+Claude can't react to a file landing in Drive by itself. Say "I uploaded my stuff" after adding
+files, or accept the autopilot's offer of a daily or weekly scheduled check. Either way, it only
+processes what's new or changed since the last run.
 
 ## Rules the skills follow
 
@@ -105,6 +115,9 @@ Then add your stories and writing samples to the folders it creates, and:
   of study, nationality, GPA) is recorded from the official page and checked against your facts.
   Programmes you can't apply to are excluded from the ranking, with the reason shown.
 - **Every fact has a source** and the date it was checked. Old facts get flagged for re-checking.
+- **Your CV template is followed strictly.** Give your own template once; every tailored CV keeps
+  its headings, order, entry layout, date style and font. Tailoring only picks which entries go in,
+  and long CVs are cut to the page limit, never shrunk.
 - **You submit.** The skills never submit an application or send an email for you.
 - **AI policies are respected.** If a programme forbids AI-written statements, the essay-writer
   won't draft one, and offers help the policy allows instead.

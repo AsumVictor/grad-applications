@@ -17,7 +17,14 @@ stipend or rule from this file.
 ## Examples by region (verify each)
 
 **Europe**
-- ETH Zurich, Department of Computer Science: Student Summer Research Fellowship.
+- ETH Zurich, Department of Computer Science: Student Summer Research Fellowship (graduation
+  timing rule).
+- Aalto University Science Institute: International Summer Research Programme (projects
+  published before the call).
+- CERN openlab Summer Student Programme (computing), and the CERN Summer Student Programme with
+  separate member and non-member state tracks.
+- Max Planck CS internships (MPI for Informatics, Software Systems, Security and Privacy): a summer
+  round plus year-round starts.
 - EPFL: Summer@EPFL (computer and communication sciences).
 - Institute of Science and Technology Austria: ISTernship.
 - CERN: Summer Student Programme (categories depend on nationality).
@@ -25,13 +32,16 @@ stipend or rule from this file.
   Irish universities; check before recording.
 
 **North America**
+- Caltech SURF: international students on the Caltech campus track; a Caltech mentor is needed
+  before applying.
 - Mitacs Globalink Research Internship (Canada): open to students from a list of partner
   countries.
 - Many US university summer programmes are restricted to US citizens or residents, or to students
   at US universities. Record the restriction and let eligibility exclude them.
 
 **Asia and the Middle East**
-- KAUST Visiting Student Research Program (Saudi Arabia).
+- KAUST Visiting Student Research Program (Saudi Arabia): rolling; also open to recent graduates.
+- A*STAR Singapore International Pre-Graduate Award (SIPGA): research attachments at A*STAR.
 - OIST Research Internship (Japan).
 - University of Tokyo Research Internship Program (UTRIP).
 - Weizmann Institute of Science: Kupcinet-Getz International Summer School (Israel).

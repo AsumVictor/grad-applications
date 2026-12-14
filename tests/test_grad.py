@@ -317,3 +317,118 @@ def test_unknown_rule_type_is_flagged(state):
     (state / "programs.json").write_text(json.dumps(progs))
     res = run(state, "validate", ok_codes=(1,))
     assert any("age_under" in f for f in res["fix"])
+
+
+# ---------------------------------------------------------------- CV, PDFs, scan, readiness
+
+@pytest.fixture
+def cv_state(state):
+    import shutil
+    shutil.copy(EX / "cv.json", state / "cv.json")
+    run(state, "set", "P003", "--set", 'cv_focus=["security","ml","research"]', "--set", "status=shortlisted")
+    return state
+
+
+def test_cv_puts_research_first_for_phd(cv_state, tmp_path):
+    res = run(cv_state, "cv", "P003", "--out", str(tmp_path))["cvs"][0]
+    assert res["fits"] and res["pages"] <= 2
+    md = Path(res["markdown"]).read_text()
+    assert md.index("## Research experience") < md.index("## Experience")
+    assert md.index("Research Assistant, LLM agent security") < md.index("Backend Engineering Intern")
+
+
+def test_cv_europass_headings(cv_state, tmp_path):
+    res = run(cv_state, "cv", "P005", "--out", str(tmp_path), "--format", "europass", "--max-pages", "1")["cvs"][0]
+    md = Path(res["markdown"]).read_text()
+    assert "## Education and training" in md and "## Digital skills" in md
+    assert res["pages"] == 1
+
+
+def test_cv_trims_content_to_fit_one_page(cv_state, tmp_path):
+    cv = json.loads((cv_state / "cv.json").read_text())
+    base = cv["experience"][0]
+    cv["experience"] = [dict(base, id=f"X{i}", title=f"Role {i}", bullets=[f"Long bullet {i} " + "word " * 25] * 3) for i in range(12)]
+    cv["projects"] = [dict(cv["projects"][0], id=f"J{i}", title=f"Project {i}") for i in range(8)]
+    cv["awards"] = [{"title": f"Award {i}", "year": 2020 + i % 5} for i in range(12)]
+    (cv_state / "cv.json").write_text(json.dumps(cv))
+    res = run(cv_state, "cv", "P003", "--out", str(tmp_path), "--max-pages", "1")["cvs"][0]
+    assert res["pages"] == 1 and res["fits"]
+    assert res["trimmed"], "should report what it cut"
+
+
+def test_cv_needs_cv_json(state, tmp_path):
+    res = run(state, "cv", "P003", "--out", str(tmp_path), ok_codes=(2,))
+    assert "cv.json" in res["error"]
+
+
+def test_pdf_counts_pages_and_flags_overflow(tmp_path):
+    f = tmp_path / "letter.md"
+    f.write_text("\n\n".join(["This is a paragraph of a motivation letter. " * 12] * 3))
+    ok = run(tmp_path, "pdf", str(f), "--out", str(tmp_path / "a.pdf"), "--max-pages", "1")
+    assert ok["pages"] == 1
+    f.write_text("\n\n".join(["This is a paragraph of a motivation letter. " * 12] * 12))
+    over = run(tmp_path, "pdf", str(f), "--out", str(tmp_path / "b.pdf"), "--max-pages", "1", ok_codes=(1,))
+    assert over["pages"] > 1 and "cut text" in over["fix"][0]
+
+
+def test_scan_finds_new_and_changed_then_remembers(state):
+    files = [{"id": "a", "title": "S01 Coding club", "modifiedTime": "2026-12-01T10:00:00Z", "folder": "1 Raw Stories"},
+             {"id": "b", "title": "CV", "modifiedTime": "2026-12-02T10:00:00Z", "folder": "3 Documents"}]
+    first = run(state, "scan", "--files", json.dumps(files), "--commit")
+    assert {f["id"] for f in first["new"]} == {"a", "b"}
+    files[1]["modifiedTime"] = "2026-12-14T09:00:00Z"
+    files.append({"id": "c", "title": "Old essay", "modifiedTime": "2026-12-14T09:00:00Z", "folder": "2 Writing Samples"})
+    second = run(state, "scan", "--files", json.dumps(files))
+    assert [f["id"] for f in second["changed"]] == ["b"] and [f["id"] for f in second["new"]] == ["c"]
+    assert second["new"][0]["folder"] == "samples" and second["unchanged"] == 1
+
+
+def test_readiness_splits_what_needs_the_applicant(state):
+    run(state, "set", "P003", "--set", "status=applying")
+    run(state, "checklist", "--program", "P003")
+    run(state, "doc", "transcript", "--file-id", "t1", "--title", "Transcript 2026")
+    items = json.loads((state / "programs.json").read_text())["checklist"]
+    essay = next(c for c in items if c["program"] == "P003" and c["kind"] == "essay")
+    run(state, "set", essay["id"], "--set", "status=drafting")
+    r = run(state, "readiness")["programmes"][0]
+    assert r["id"] == "P003" and not r["complete"]
+    assert any("Transcript" in x for x in r["ready_to_upload"])
+    assert any("Statement of purpose" in x for x in r["drafts"])
+    assert any("fee" in x.lower() for x in r["needs_you"])
+
+
+def test_template_is_followed_exactly(cv_state, tmp_path):
+    t = json.loads((EX / "cv-template.json").read_text())
+    run(cv_state, "template", "--json", json.dumps(t))
+    res = run(cv_state, "cv", "P003", "--out", str(tmp_path))["cvs"][0]
+    assert res["format"] == "template" and res["fits"] and res["pages"] == 1
+    md = Path(res["markdown"]).read_text()
+    headings = [l[3:] for l in md.splitlines() if l.startswith("## ")]
+    expected = [s["heading"] for s in t["sections"]]
+    assert headings == [h for h in expected if h in headings]          # same order, exact wording
+    assert headings[:3] == ["EDUCATION", "RESEARCH EXPERIENCE", "PROFESSIONAL EXPERIENCE"]
+    assert "Research Assistant, LLM agent security | Example University (Jan 2026 - Present)" in md
+    assert "Example University | BSc in Computer Science" in md
+
+
+def test_bad_template_is_rejected(cv_state):
+    bad = {"sections": [{"heading": "STUFF", "source": "hobbies"}], "entry": "{title} {salary}", "font": "Comic"}
+    res = run(cv_state, "template", "--json", json.dumps(bad), ok_codes=(1,))
+    joined = " ".join(res["problems"])
+    assert "hobbies" in joined and "salary" in joined and "Comic" in joined
+
+
+def test_template_wins_but_flags_required_format(cv_state, tmp_path):
+    run(cv_state, "template", "--json", str(EX / "cv-template.json"))
+    run(cv_state, "set", "P005", "--set", "cv_format=europass")
+    res = run(cv_state, "cv", "P005", "--out", str(tmp_path))["cvs"][0]
+    assert res["format"] == "template" and "europass" in res["note"]
+    res = run(cv_state, "cv", "P005", "--out", str(tmp_path), "--format", "europass")["cvs"][0]
+    assert res["format"] == "europass"
+
+
+@pytest.mark.parametrize("raw,style,expected", [
+    ("2023-08", "Mon YYYY", "Aug 2023"), ("2023-08", "MM/YYYY", "08/2023"), ("2023", "Mon YYYY", "2023"),
+    ("present", "Mon YYYY", "Present"), ("2027-12 (expected)", "Mon YYYY", "Dec 2027 (expected)")])
+def test_date_formats(raw, style, expected):
+    assert grad.fmt_date(raw, style) == expected

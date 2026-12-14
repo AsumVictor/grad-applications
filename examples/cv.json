@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "contact": {"name": "Ama Mensah", "email": "ama@example.com", "phone": "+000 00 000 0000", "location": "Example City", "links": ["github.com/example"]},
+ "education": [{"school": "Example University", "degree": "BSc", "field": "Computer Science", "location": "Example City", "start": "2023-08", "end": "2027-12 (expected)", "gpa": "3.6/4.0", "details": ["Dean's List every semester"]}],
+ "experience": [
+  {"id": "X1", "kind": "research", "title": "Research Assistant, LLM agent security", "org": "Example University", "start": "2026-01", "end": "present", "tags": ["security", "ml", "research", "agents"], "bullets": ["Designed 30 prompt-injection tests for an autonomous scanning agent", "Added a verification step that blocked all 30 test injections", "Wrote the evaluation section of a workshop paper draft"]},
+  {"id": "X2", "kind": "work", "title": "Backend Engineering Intern", "org": "Example Fintech", "start": "2025-06", "end": "2025-08", "tags": ["systems", "software", "backend"], "bullets": ["Cut API latency by 40% with request batching", "Built audit logging for payment events"]},
+  {"id": "X3", "kind": "teaching", "title": "Volunteer Maths Tutor", "org": "Community School", "start": "2024-09", "end": "2025-12", "tags": ["teaching", "community"], "bullets": ["Taught weekly classes to 13 students preparing for national exams"]},
+  {"id": "X4", "kind": "leadership", "title": "Lead, Coding Club", "org": "Example University", "start": "2024-01", "end": "2025-04", "tags": ["leadership", "education"], "bullets": ["Ran 6 workshops for 50+ students"]},
+  {"id": "X5", "kind": "research", "title": "Dry-lab modelling, student research team", "org": "Example University", "start": "2024-04", "end": "2025-10", "tags": ["research", "modelling"], "bullets": ["Built growth and kinetics models in MATLAB", "Team won a gold medal at an international competition"]}
+ ],
+ "projects": [
+  {"id": "J1", "title": "Deepfake video detector", "start": "2025", "end": "2025", "tags": ["ml", "security", "vision"], "bullets": ["CNN on 12K videos, 93% accuracy"]},
+  {"id": "J2", "title": "Ride-time prediction", "start": "2025", "end": "2025", "tags": ["ml", "data"], "bullets": ["3rd of 51 teams in a national challenge"]},
+  {"id": "J3", "title": "Campus navigation app", "start": "2026", "end": "2026", "tags": ["mobile", "software"], "bullets": ["Offline 3D campus map"]}
+ ],
+ "awards": [{"title": "Hackathon winner", "year": 2024, "tags": ["ml"]}, {"title": "Full scholarship", "year": 2024, "tags": []}, {"title": "Gold medal, international research competition", "year": 2024, "tags": ["research"]}],
+ "publications": [],
+ "skills": {"Programming": ["Python", "TypeScript", "C"], "ML": ["PyTorch", "scikit-learn"], "Systems": ["Linux", "Docker"]},
+ "languages": [{"language": "English", "level": "Fluent"}]
+}
