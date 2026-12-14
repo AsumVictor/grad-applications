@@ -1,29 +1,275 @@
 [
-  {"track": "T1", "school": "Northlake Institute of Technology", "program": "MSc Computer Science", "country": "Netherlands", "city": "Example City", "continent": "Europe",
-   "url": "https://example.org/northlake/msc-cs", "start_term": "Sep 2027", "deadline": "2027-02-01",
-   "app_fee": {"amount": 100, "currency": "EUR", "waiver": "unknown"},
-   "funding": {"type": "partial", "detail": "Merit scholarship covers half of tuition", "covers_tuition": false},
-   "cost": {"tuition_per_year_usd": 18000, "living_per_year_usd": 14000},
-   "fit": {"score": 4, "why": "Strong systems and security groups; thesis track"}, "reputation": 4, "location": 4,
-   "requirements": {"letters": 2, "english": "waived for English-medium degrees", "transcript": "certified copy",
-                    "essays": [{"id": "E1", "type": "motivation-letter", "title": "Motivation letter", "limit": 1000, "unit": "words", "prompt": "Why this programme, and what will you contribute?"}]},
-   "sources": [{"url": "https://example.org/northlake/msc-cs", "checked": "2026-12-01", "about": "deadline, fee, requirements"}]},
-  {"track": "T1", "school": "Eastbay University", "program": "MEng Software Systems", "country": "Japan", "continent": "Asia",
-   "url": "https://example.org/eastbay", "deadline": "2027-03-15",
-   "app_fee": {"amount": 0}, "funding": {"type": "full", "detail": "Government scholarship nominee track"},
-   "fit": {"score": 3, "why": "Good software engineering lab, less security"}, "reputation": 3, "location": 3,
-   "requirements": {"letters": 2, "essays": [{"id": "E1", "type": "research-proposal", "title": "Research plan", "limit": 2000, "unit": "words"}]},
-   "sources": [{"url": "https://example.org/eastbay", "checked": "2026-12-05", "about": "deadline, funding"}]},
-  {"track": "T2", "school": "Westfield University", "program": "PhD Computer Science (Security)", "country": "United States", "continent": "North America",
-   "url": "https://example.org/westfield-phd", "deadline": "2026-12-15",
-   "app_fee": {"amount": 90, "currency": "USD", "waiver": "available"}, "funding": {"type": "unknown"},
-   "fit": {"score": 5, "why": "Two faculty work on LLM agents for offensive security", "faculty": [{"name": "Prof. Example One", "url": "https://example.org/p1", "overlap": "agentic red teaming"}]},
-   "reputation": 5, "location": 3,
-   "requirements": {"letters": 3, "tests": [], "essays": [{"id": "E1", "type": "sop", "title": "Statement of purpose", "limit": 1000, "unit": "words"}, {"id": "E2", "type": "personal-statement", "title": "Personal history", "limit": 800, "unit": "words"}]},
-   "sources": [{"url": "https://example.org/westfield-phd", "checked": "2026-12-08", "about": "deadline, fee waiver"}]},
-  {"track": "T2", "school": "Northlake Institute of Technology", "program": "PhD position: AI systems security", "country": "Netherlands", "continent": "Europe",
-   "url": "https://example.org/northlake/phd-vacancy", "deadline": "2026-11-30",
-   "funding": {"type": "full", "detail": "Salaried 4-year position"}, "fit": {"score": 4, "why": "Advertised project on securing LLM agents"}, "reputation": 4, "location": 4,
-   "requirements": {"letters": 2, "essays": [{"id": "E1", "type": "motivation-letter", "title": "Motivation letter", "limit": 1, "unit": "pages"}]},
-   "sources": [{"url": "https://example.org/northlake/phd-vacancy", "checked": "2026-10-01", "about": "vacancy"}]}
+ {
+  "track": "T1",
+  "school": "Northlake Institute of Technology",
+  "program": "MSc Computer Science",
+  "country": "Netherlands",
+  "city": "Example City",
+  "continent": "Europe",
+  "url": "https://example.org/northlake/msc-cs",
+  "start_term": "Sep 2027",
+  "deadline": "2027-02-01",
+  "app_fee": {
+   "amount": 100,
+   "currency": "EUR",
+   "waiver": "unknown"
+  },
+  "funding": {
+   "type": "partial",
+   "detail": "Merit scholarship covers half of tuition",
+   "covers_tuition": false
+  },
+  "cost": {
+   "tuition_per_year_usd": 18000,
+   "living_per_year_usd": 14000
+  },
+  "fit": {
+   "score": 4,
+   "why": "Strong systems and security groups; thesis track"
+  },
+  "reputation": 4,
+  "location": 4,
+  "requirements": {
+   "letters": 2,
+   "english": "waived for English-medium degrees",
+   "transcript": "certified copy",
+   "essays": [
+    {
+     "id": "E1",
+     "type": "motivation-letter",
+     "title": "Motivation letter",
+     "limit": 1000,
+     "unit": "words",
+     "prompt": "Why this programme, and what will you contribute?"
+    }
+   ]
+  },
+  "sources": [
+   {
+    "url": "https://example.org/northlake/msc-cs",
+    "checked": "2026-12-01",
+    "about": "deadline, fee, requirements"
+   }
+  ]
+ },
+ {
+  "track": "T1",
+  "school": "Eastbay University",
+  "program": "MEng Software Systems",
+  "country": "Japan",
+  "continent": "Asia",
+  "url": "https://example.org/eastbay",
+  "deadline": "2027-03-15",
+  "app_fee": {
+   "amount": 0
+  },
+  "funding": {
+   "type": "full",
+   "detail": "Government scholarship nominee track"
+  },
+  "fit": {
+   "score": 3,
+   "why": "Good software engineering lab, less security"
+  },
+  "reputation": 3,
+  "location": 3,
+  "requirements": {
+   "letters": 2,
+   "essays": [
+    {
+     "id": "E1",
+     "type": "research-proposal",
+     "title": "Research plan",
+     "limit": 2000,
+     "unit": "words"
+    }
+   ]
+  },
+  "sources": [
+   {
+    "url": "https://example.org/eastbay",
+    "checked": "2026-12-05",
+    "about": "deadline, funding"
+   }
+  ]
+ },
+ {
+  "track": "T2",
+  "school": "Westfield University",
+  "program": "PhD Computer Science (Security)",
+  "country": "United States",
+  "continent": "North America",
+  "url": "https://example.org/westfield-phd",
+  "deadline": "2026-12-15",
+  "app_fee": {
+   "amount": 90,
+   "currency": "USD",
+   "waiver": "available"
+  },
+  "funding": {
+   "type": "unknown"
+  },
+  "fit": {
+   "score": 5,
+   "why": "Two faculty work on LLM agents for offensive security",
+   "faculty": [
+    {
+     "name": "Prof. Example One",
+     "url": "https://example.org/p1",
+     "overlap": "agentic red teaming"
+    }
+   ]
+  },
+  "reputation": 5,
+  "location": 3,
+  "requirements": {
+   "letters": 3,
+   "tests": [],
+   "essays": [
+    {
+     "id": "E1",
+     "type": "sop",
+     "title": "Statement of purpose",
+     "limit": 1000,
+     "unit": "words"
+    },
+    {
+     "id": "E2",
+     "type": "personal-statement",
+     "title": "Personal history",
+     "limit": 800,
+     "unit": "words"
+    }
+   ]
+  },
+  "sources": [
+   {
+    "url": "https://example.org/westfield-phd",
+    "checked": "2026-12-08",
+    "about": "deadline, fee waiver"
+   }
+  ]
+ },
+ {
+  "track": "T2",
+  "school": "Northlake Institute of Technology",
+  "program": "PhD position: AI systems security",
+  "country": "Netherlands",
+  "continent": "Europe",
+  "url": "https://example.org/northlake/phd-vacancy",
+  "deadline": "2026-11-30",
+  "funding": {
+   "type": "full",
+   "detail": "Salaried 4-year position"
+  },
+  "fit": {
+   "score": 4,
+   "why": "Advertised project on securing LLM agents"
+  },
+  "reputation": 4,
+  "location": 4,
+  "requirements": {
+   "letters": 2,
+   "essays": [
+    {
+     "id": "E1",
+     "type": "motivation-letter",
+     "title": "Motivation letter",
+     "limit": 1,
+     "unit": "pages"
+    }
+   ]
+  },
+  "sources": [
+   {
+    "url": "https://example.org/northlake/phd-vacancy",
+    "checked": "2026-10-01",
+    "about": "vacancy"
+   }
+  ]
+ },
+ {
+  "track": "T3",
+  "school": "Alpine Institute of Technology",
+  "program": "Summer Research Fellowship",
+  "country": "Switzerland",
+  "continent": "Europe",
+  "url": "https://example.org/alpine-srf",
+  "start_term": "Jul to Aug 2027",
+  "deadline": "2026-12-16",
+  "deadline_note": "13:00 CET; apply through the online portal only",
+  "funding": {
+   "type": "full",
+   "detail": "Stipend for housing and living; travel and visa costs reimbursed"
+  },
+  "fit": {
+   "score": 4,
+   "why": "Systems security lab among the placement areas"
+  },
+  "reputation": 5,
+  "location": 4,
+  "eligibility": [
+   {
+    "criterion": "Enrolled in a bachelor's or master's in CS or a closely related field",
+    "rule": {
+     "type": "study_level_in",
+     "levels": [
+      "bachelor",
+      "master"
+     ]
+    }
+   },
+   {
+    "criterion": "Expected graduation in the year after the fellowship or later",
+    "rule": {
+     "type": "graduation_not_before",
+     "date": "2028-01-01"
+    }
+   },
+   {
+    "criterion": "Two years of study completed by the start",
+    "rule": {
+     "type": "min_years_completed",
+     "years": 2,
+     "by": "2027-07-01",
+     "masters_meet": true
+    }
+   },
+   {
+    "criterion": "Present for the full programme",
+    "rule": {
+     "type": "manual",
+     "status": "met",
+     "note": "applicant confirmed"
+    }
+   }
+  ],
+  "requirements": {
+   "letters": 0,
+   "transcript": "official, in English",
+   "essays": [
+    {
+     "id": "E1",
+     "type": "motivation-letter",
+     "title": "Letter of motivation",
+     "limit": 1,
+     "unit": "pages"
+    }
+   ],
+   "other": [
+    "CV in Europass format",
+    "Choose one or two research areas"
+   ]
+  },
+  "rules": [
+   "Do not contact faculty directly"
+  ],
+  "sources": [
+   {
+    "url": "https://example.org/alpine-srf",
+    "checked": "2026-12-13",
+    "about": "eligibility, documents, deadline, stipend"
+   }
+  ]
+ }
 ]

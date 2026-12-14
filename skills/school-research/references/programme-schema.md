@@ -36,11 +36,27 @@
     "other": ["Writing sample (optional)"]
   },
   "ai_policy": "States that statements must be the applicant's own work.",
+  "eligibility": [
+    {"criterion": "Enrolled in a bachelor's or master's in CS or a related field",
+     "rule": {"type": "study_level_in", "levels": ["bachelor", "master"]}},
+    {"criterion": "Expected graduation in the year after the programme or later",
+     "rule": {"type": "graduation_not_before", "date": "2028-01-01"}},
+    {"criterion": "Two years of study completed by the start",
+     "rule": {"type": "min_years_completed", "years": 2, "by": "2027-07-02", "masters_meet": true}},
+    {"criterion": "Good working knowledge of English (may be assessed at interview)",
+     "rule": {"type": "manual", "status": "met", "note": "English-medium degree"}}
+  ],
+  "rules": ["Do not contact faculty directly"],
   "status": "researching",
   "sources": [{"url": "https://...", "checked": "2026-12-10", "about": "deadline, fee, requirements"}],
   "notes": ""
 }
 ```
+
+`eligibility` rule types: `study_level_in` (levels), `graduation_not_before` (date),
+`graduation_by` (date), `min_years_completed` (years, by, masters_meet), `nationality_in` /
+`nationality_not_in` (countries), `min_gpa` (value, scale), `enrolled`, `manual` (status: met,
+not_met or unknown; note). `grad.py` adds `eligible`: overall `yes`, `no` or `check`, with reasons.
 
 Required to save: `track`, `school`, `program`, `continent`, `country`, `url`, at least one
 source. Everything else may be missing or `unknown` until found.

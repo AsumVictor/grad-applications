@@ -1,6 +1,6 @@
 ---
 name: school-research
-description: "Research graduate programmes and scholarships that match my profile, tracks and continents, rank them by funding, fit, cost, location and deadlines, and build each programme's checklist and brief in my Google Drive. Use when I ask to find schools, programmes, scholarships, professors to work with, or to re-rank or re-check them."
+description: "Research graduate programmes, summer research programmes and scholarships that match my profile, check my eligibility for each, tracks and continents, rank them by funding, fit, cost, location and deadlines, and build each programme's checklist and brief in my Google Drive. Use when I ask to find schools, programmes, scholarships, professors to work with, or to re-rank or re-check them."
 ---
 
 # School research
@@ -56,6 +56,48 @@ CV). Record them in `fit.faculty` with a paper link and one line on the overlap.
 no matching faculty get `fit.score` 2 or lower, however famous. In Europe, many PhDs are advertised
 positions: search the university's vacancy pages and job portals (EURAXESS, university job boards)
 and record each position as its own programme.
+
+### Eligibility: check it for every programme
+
+Eligibility decides whether a programme is worth any more time, so record it for every programme
+and scholarship, criterion by criterion, from the official page:
+
+1. Copy each stated criterion (study level, year of study, graduation timing, field, nationality,
+   GPA, enrollment, language, presence, age) into `eligibility` with the page's wording.
+2. Give each one a `rule` that `grad.py` can check against the applicant's facts. Types:
+   `study_level_in`, `graduation_not_before`, `graduation_by`, `min_years_completed`,
+   `nationality_in`, `nationality_not_in`, `min_gpa`, `enrolled`. Anything else is `manual`, with
+   `status` met, not_met or unknown and a one-line `note`.
+3. Translate relative rules into dates. "Graduation in the year after the fellowship or later" for a
+   2027 fellowship is `graduation_not_before` `2028-01-01`. "Two years of study by the start" is
+   `min_years_completed` with `by` set to the start date.
+4. Run `grad.py eligibility`. Programmes come back `yes`, `no` (with the failing criterion) or
+   `check` (a fact is missing, or a manual criterion is undecided). `no` programmes stay in the
+   records, excluded from ranking with the reason, so the user sees why. For `check`, ask the user
+   for the missing fact once, and record it in the profile (`grad.py profile --set applicant.<fact>=...`).
+5. Don't reinterpret a criterion in the applicant's favour. If the wording is ambiguous, use
+   `manual` with status `unknown`, quote the wording, and suggest emailing the programme.
+
+### Summer research tracks
+
+For a `summer` track, look for paid research programmes, fellowships and internships for current
+students in the track's field and continents, for the track's `year`. Start from
+`references/summer-programs.md`, then search university research-opportunity pages, department
+summer research pages and national schemes. Record each like a programme, plus:
+
+- `start_term`: the programme's dates; the applicant must usually be present for all of them.
+- `funding`: stipend, housing, travel and visa costs (`full` if living and travel are covered).
+- `eligibility`: these programmes are often restricted by year of study, graduation timing,
+  nationality or home university. Check every one.
+- `requirements`: CV format, transcript rules, motivation letter length, research area choices,
+  letters. Record exact format rules (e.g. "PDF only, no passwords", "Europass CV").
+- `rules`: conduct rules such as "do not contact faculty directly". Faculty matching then guides only
+  which research areas to choose, never outreach.
+- `deadline_note`: the time and time zone when the page gives one.
+
+Fit for summer programmes is the overlap between the applicant's work and the participating labs or
+listed projects. Many deadlines fall from November to February, months before the summer, so flag
+any within 14 days at once.
 
 ## 4. Save and rank
 

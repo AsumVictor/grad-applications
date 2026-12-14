@@ -48,7 +48,7 @@ def state(tmp_path):
 def test_init_assigns_tracks_and_layout(tmp_path):
     res = run(tmp_path, "init", "--profile", str(EX / "setup-answers.json"))
     prof = json.loads((tmp_path / "profile.json").read_text())
-    assert [t["id"] for t in prof["tracks"]] == ["T1", "T2"]
+    assert [t["id"] for t in prof["tracks"]] == ["T1", "T2", "T3"]
     assert res["layout"]["root"] == "Graduate Applications 2027"
     assert "4 Masters - Computer Science" in res["layout"]["folders"]
     assert "4 PhD - Cyber Security" in res["layout"]["folders"]
@@ -72,7 +72,7 @@ def test_upsert_program_dedupes_by_school_program_track(state):
     res = run(state, "upsert", "program", "--json", json.dumps(again))
     assert res["items"] == [{"id": "P001", "result": "updated"}]
     progs = json.loads((state / "programs.json").read_text())["programs"]
-    assert len(progs) == 4
+    assert len(progs) == 5
     assert progs[0]["deadline"] == "2027-02-10"
     assert progs[0]["sources"]  # merge kept the other fields
 
@@ -94,7 +94,8 @@ def test_custom_weight_changes_ranking(state):
     run(state, "profile", "--set", 'tracks=' + json.dumps([
         {"id": "T1", "level": "masters", "field": "Computer Science", "continents": ["Europe", "Asia"],
          "weights": {"fit": 5, "funding": 0, "cost": 0, "reputation": 1, "location": 1, "deadline": 0}},
-        {"id": "T2", "level": "phd", "field": "Cyber Security", "continents": ["North America", "Europe"]}]))
+        {"id": "T2", "level": "phd", "field": "Cyber Security", "continents": ["North America", "Europe"]},
+        {"id": "T3", "level": "summer", "field": "Computer Science", "continents": ["Europe"]}]))
     res = run(state, "rank")
     assert res["tracks"]["T1"]["ranked"][0]["id"] == "P001"
 
@@ -196,7 +197,7 @@ def test_render_builds_both_workbooks(state, tmp_path):
     res = run(state, "render", "--out", str(tmp_path / "render"))
     dash = load_workbook(res["files"][0])
     assert dash.sheetnames == ["Overview", "Rank Masters - Computer Science", "Rank PhD - Cyber Security",
-                               "Checklist", "Deadlines", "Scholarships", "Recommenders", "Sources", "Profile"]
+                               "Rank Summer Research - Computer", "Checklist", "Deadlines", "Scholarships", "Recommenders", "Sources", "Profile"]
     assert dash["Checklist"].max_row > 20
     bank = load_workbook(res["files"][1])
     assert bank["Stories"]["A2"].value == "S01"
@@ -262,3 +263,57 @@ def test_essay_check_reports_cliches_for_the_critic(state, tmp_path):
     assert {h["id"] for h in res["cliches"]} == {"claim-always", "claim-fascinated"}
     assert any("critic" in r for r in res["review"])
     assert res["fix"] == []
+
+
+# ---------------------------------------------------------------- summer programmes and eligibility
+
+def test_summer_track_gets_its_folder(state):
+    res = run(state, "layout")
+    assert "4 Summer Research - Computer Science" in res["folders"]
+
+
+def test_graduating_too_early_is_ineligible_and_excluded(state):
+    res = run(state, "eligibility", "P005")["results"][0]
+    assert res["overall"] == "no"
+    assert "2028-01-01" in res["summary"]
+    ranked = run(state, "rank")["tracks"]["T3"]
+    assert ranked["ranked"] == [] and "not eligible" in ranked["excluded"][0]["why"][0]
+
+
+def test_later_graduation_makes_it_eligible(state):
+    run(state, "profile", "--set", "applicant.expected_graduation=2028-06")
+    res = run(state, "eligibility", "P005")["results"][0]
+    assert res["overall"] == "yes", res
+    assert run(state, "rank")["tracks"]["T3"]["ranked"][0]["id"] == "P005"
+
+
+def test_missing_fact_means_check_not_no(state):
+    run(state, "profile", "--set", "applicant.study_start=null")
+    run(state, "profile", "--set", "applicant.expected_graduation=2028-06")
+    res = run(state, "eligibility", "P005")["results"][0]
+    assert res["overall"] == "check" and "study_start" in res["summary"]
+    v = run(state, "validate")
+    assert any("eligibility unclear" in r and "P005" in r for r in v["review"])
+
+
+@pytest.mark.parametrize("rule,app,expected", [
+    ({"type": "min_gpa", "value": 3.0, "scale": 4.0}, {"gpa": 3.6, "gpa_scale": 4.0}, "met"),
+    ({"type": "min_gpa", "value": 80, "scale": 100}, {"gpa": 3.0, "gpa_scale": 4.0}, "not_met"),
+    ({"type": "nationality_in", "countries": ["Ghana", "Kenya"]}, {"nationality": "ghana"}, "met"),
+    ({"type": "nationality_not_in", "countries": ["Ghana"]}, {"nationality": "Ghana"}, "not_met"),
+    ({"type": "min_years_completed", "years": 2, "by": "2027-07", "masters_meet": True}, {"study_level": "master"}, "met"),
+    ({"type": "min_years_completed", "years": 2, "by": "2027-07"}, {"study_start": "2026-09"}, "not_met"),
+    ({"type": "graduation_by", "date": "2027-08-31"}, {"expected_graduation": "2027-05"}, "met"),
+    ({"type": "enrolled"}, {}, "unknown"),
+    ({"type": "manual", "status": "not_met"}, {}, "not_met"),
+])
+def test_rule_types(rule, app, expected):
+    assert grad.check_rule(rule, app)[0] == expected
+
+
+def test_unknown_rule_type_is_flagged(state):
+    progs = json.loads((state / "programs.json").read_text())
+    progs["programs"][0]["eligibility"] = [{"criterion": "x", "rule": {"type": "age_under"}}]
+    (state / "programs.json").write_text(json.dumps(progs))
+    res = run(state, "validate", ok_codes=(1,))
+    assert any("age_under" in f for f in res["fix"])

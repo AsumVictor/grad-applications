@@ -32,7 +32,8 @@ from pathlib import Path
 VERSION = 1
 TODAY = dt.date.today()
 
-LEVELS = {"masters": "Masters", "phd": "PhD"}
+LEVELS = {"masters": "Masters", "phd": "PhD", "summer": "Summer Research"}
+STUDY_LEVELS = ["bachelor", "master", "phd"]
 CONTINENTS = ["Africa", "Asia", "Europe", "North America", "Oceania", "South America"]
 PROGRAM_STATUSES = ["researching", "shortlisted", "applying", "submitted", "interview",
                     "admitted", "waitlisted", "rejected", "declined", "dropped"]
@@ -49,6 +50,9 @@ RELEVANCE = {"high": 1.0, "medium": 0.6, "low": 0.2, "none": 0.0}
 DEFAULT_WEIGHTS = {
     "masters": {"funding": 0.30, "fit": 0.25, "cost": 0.15, "reputation": 0.10, "location": 0.10, "deadline": 0.10},
     "phd": {"fit": 0.40, "funding": 0.20, "reputation": 0.15, "location": 0.10, "deadline": 0.10, "cost": 0.05},
+    # Summer research programmes and research internships: the lab and the name matter most,
+    # then whether the stipend and travel are covered.
+    "summer": {"fit": 0.35, "reputation": 0.20, "funding": 0.20, "location": 0.10, "deadline": 0.10, "cost": 0.05},
 }
 
 # What "unknown" funding most likely means, by level and continent. Research still has to
@@ -60,6 +64,7 @@ UNKNOWN_FUNDING_PRIOR = {
     ("phd", "Asia"): 0.40,
 }
 DEFAULT_UNKNOWN_FUNDING = 0.25
+SUMMER_UNKNOWN_FUNDING = 0.40  # many summer research programmes pay a stipend; many do not
 
 STALE_DAYS = 45  # facts older than this get flagged for re-checking
 
@@ -292,6 +297,25 @@ def validate_state(state: dict) -> dict:
         if school and len(ts) > 1:
             review.append(f"'{school}' appears on more than one track; check whether it allows two applications in one cycle, and keep the stories consistent")
 
+    for p in pr.get("programs", []):
+        tag = f"program {p.get('id')} ({p.get('school')} - {p.get('program')})"
+        for c in p.get("eligibility", []) or []:
+            rt = (c.get("rule") or {}).get("type", "manual")
+            if rt not in ELIGIBILITY_RULES:
+                fix.append(f"{tag}: eligibility rule type '{rt}' unknown; use one of {list(ELIGIBILITY_RULES)}")
+        if p.get("status") in ("researching", "shortlisted", "applying") and p.get("track") in tids:
+            e = evaluate_eligibility(p, prof)
+            if e["overall"] == "check":
+                review.append(f"{tag}: eligibility unclear: {e['summary']}")
+            elif e["overall"] == "no" and p.get("status") != "researching":
+                review.append(f"{tag}: marked {p.get('status')} but not eligible: {e['summary']}")
+    app = prof.get("applicant") or {}
+    if app.get("study_level") and app["study_level"] not in STUDY_LEVELS:
+        fix.append(f"profile: applicant.study_level must be one of {STUDY_LEVELS}")
+    for k in ("expected_graduation", "study_start"):
+        if app.get(k) and not parse_month(app[k]):
+            fix.append(f"profile: applicant.{k} must be YYYY, YYYY-MM or YYYY-MM-DD")
+
     sids = set()
     for s in pr.get("scholarships", []):
         sids.add(s.get("id"))
@@ -333,6 +357,119 @@ def validate_state(state: dict) -> dict:
     return {"fix": fix, "review": review}
 
 
+# ---------------------------------------------------------------- eligibility
+
+ELIGIBILITY_RULES = {
+    "graduation_not_before": "expected graduation must be on or after `date` (summer programmes often need you to still be enrolled the next year)",
+    "graduation_by": "degree must be completed by `date` (graduate programmes: before the start)",
+    "study_level_in": "current study level must be one of `levels` (bachelor, master, phd)",
+    "min_years_completed": "at least `years` years of study completed by `by`; `masters_meet`: true if master's students meet it automatically",
+    "nationality_in": "citizens of one of `countries` only",
+    "nationality_not_in": "citizens of `countries` cannot apply",
+    "min_gpa": "GPA at least `value` on a `scale` scale",
+    "enrolled": "must be currently enrolled in a degree programme",
+    "manual": "anything else; `status` is met, not_met or unknown, decided from the page and the applicant's facts",
+}
+
+
+def parse_month(s) -> dt.date | None:
+    """'2027', '2027-05' or '2027-05-20' -> a date (first of the month or year when not given)."""
+    if not s:
+        return None
+    s = str(s)
+    for fmt, n in (("%Y-%m-%d", 10), ("%Y-%m", 7), ("%Y", 4)):
+        try:
+            return dt.datetime.strptime(s[:n], fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def applicant_facts(profile: dict) -> dict:
+    app = dict(profile.get("applicant") or {})
+    app.setdefault("nationality", profile.get("nationality"))
+    return app
+
+
+def check_rule(rule: dict, app: dict) -> tuple[str, str]:
+    """Return (met | not_met | unknown, explanation)."""
+    t = rule.get("type", "manual")
+
+    def missing(fact):
+        return "unknown", f"add applicant.{fact} to the profile"
+
+    if t == "graduation_not_before":
+        grad, need = parse_month(app.get("expected_graduation")), parse_month(rule.get("date"))
+        if not grad:
+            return missing("expected_graduation")
+        ok = grad >= need if need else None
+        return ("met" if ok else "not_met"), f"expected graduation {app['expected_graduation']}, needs {rule.get('date')} or later"
+    if t == "graduation_by":
+        grad, need = parse_month(app.get("expected_graduation")), parse_month(rule.get("date"))
+        if not grad:
+            return missing("expected_graduation")
+        return ("met" if grad <= need else "not_met"), f"expected graduation {app['expected_graduation']}, needs {rule.get('date')} or earlier"
+    if t == "study_level_in":
+        lvl = app.get("study_level")
+        if not lvl:
+            return missing("study_level")
+        levels = [x.lower() for x in rule.get("levels", [])]
+        return ("met" if lvl.lower() in levels else "not_met"), f"study level {lvl}, needs one of {levels}"
+    if t == "min_years_completed":
+        if rule.get("masters_meet") and (app.get("study_level") or "").lower() in ("master", "phd"):
+            return "met", "master's students meet this automatically"
+        start, by = parse_month(app.get("study_start")), parse_month(rule.get("by"))
+        if not start:
+            return missing("study_start")
+        if not by:
+            return "unknown", "rule needs a `by` date"
+        years = (by.year - start.year) + (by.month - start.month) / 12
+        return ("met" if years + 1e-9 >= rule.get("years", 0) else "not_met"), f"{years:.1f} years of study by {rule['by']}, needs {rule.get('years')}"
+    if t in ("nationality_in", "nationality_not_in"):
+        nat = app.get("nationality")
+        if not nat:
+            return missing("nationality")
+        listed = nat.strip().lower() in [c.strip().lower() for c in rule.get("countries", [])]
+        ok = listed if t == "nationality_in" else not listed
+        return ("met" if ok else "not_met"), f"nationality {nat}"
+    if t == "min_gpa":
+        gpa, scale = app.get("gpa"), app.get("gpa_scale")
+        if gpa is None or not scale:
+            return missing("gpa and applicant.gpa_scale")
+        need = rule.get("value", 0) / (rule.get("scale") or scale)
+        have = gpa / scale
+        return ("met" if have + 1e-9 >= need else "not_met"), f"GPA {gpa}/{scale}, needs {rule.get('value')}/{rule.get('scale') or scale}"
+    if t == "enrolled":
+        if app.get("enrolled") is None:
+            return missing("enrolled")
+        return ("met" if app.get("enrolled") else "not_met"), "currently enrolled" if app.get("enrolled") else "not enrolled"
+    status = rule.get("status", "unknown")
+    if status not in ("met", "not_met", "unknown"):
+        status = "unknown"
+    return status, rule.get("note", "decided by hand")
+
+
+def evaluate_eligibility(p: dict, profile: dict) -> dict:
+    app = applicant_facts(profile)
+    items = []
+    for crit in p.get("eligibility", []) or []:
+        status, why = check_rule(crit.get("rule") or {"type": "manual", "status": crit.get("status", "unknown")}, app)
+        items.append({"criterion": crit.get("criterion", ""), "status": status, "why": why})
+    if not items:
+        overall = "check"
+        summary = "eligibility not recorded"
+    elif any(i["status"] == "not_met" for i in items):
+        overall = "no"
+        summary = "; ".join(f"{i['criterion']} ({i['why']})" for i in items if i["status"] == "not_met")
+    elif any(i["status"] == "unknown" for i in items):
+        overall = "check"
+        summary = "; ".join(f"{i['criterion']}: {i['why']}" for i in items if i["status"] == "unknown")
+    else:
+        overall = "yes"
+        summary = "all criteria met"
+    return {"overall": overall, "summary": summary, "items": items}
+
+
 # ---------------------------------------------------------------- ranking
 
 def track_weights(track: dict) -> dict:
@@ -348,7 +485,8 @@ def funding_component(p: dict, track: dict, scholarships: list[dict]) -> tuple[f
     base = {"full": 1.0, "partial": 0.6, "none": 0.1}.get(ftype)
     why = ftype
     if base is None:
-        base = UNKNOWN_FUNDING_PRIOR.get((track.get("level"), p.get("continent")), DEFAULT_UNKNOWN_FUNDING)
+        base = (SUMMER_UNKNOWN_FUNDING if track.get("level") == "summer" else
+                UNKNOWN_FUNDING_PRIOR.get((track.get("level"), p.get("continent")), DEFAULT_UNKNOWN_FUNDING))
         why = f"unknown (prior {base:.2f} for {track.get('level')} in {p.get('continent', '?')})"
     linked = [s for s in scholarships
               if p.get("id") in s.get("linked_programs", []) and s.get("eligible", "check") in ("yes", "check")]
@@ -402,7 +540,12 @@ def score_program(p: dict, track: dict, profile: dict, scholarships: list[dict])
         excluded.append(dl_why)
         dl = 0.0
     fund, fund_why = funding_component(p, track, scholarships)
-    if (profile.get("constraints") or {}).get("needs_full_funding") and (p.get("funding") or {}).get("type") == "none":
+    elig = evaluate_eligibility(p, profile)
+    p["eligible"] = elig
+    if elig["overall"] == "no":
+        excluded.append(f"not eligible: {elig['summary']}")
+    if (profile.get("constraints") or {}).get("needs_full_funding") and (p.get("funding") or {}).get("type") == "none" \
+            and track.get("level") != "summer":
         excluded.append("no funding, and the profile needs full funding")
     cost, cost_why = cost_component(p, profile)
     parts = {
@@ -770,7 +913,8 @@ def render(state: dict, outdir: Path) -> list[str]:
             f = p.get("funding") or {}
             fee = p.get("app_fee") or {}
             rows.append([
-                p.get("rank") or "excluded", p.get("score"), p.get("school"), p.get("program"),
+                p.get("rank") or "excluded", p.get("score"), (p.get("eligible") or {}).get("overall", "check"),
+                p.get("school"), p.get("program"),
                 p.get("country"), p.get("deadline"), p.get("status", "researching"),
                 f.get("type", "unknown"), f.get("detail", ""),
                 (p.get("fit") or {}).get("score"), (p.get("fit") or {}).get("why", ""),
@@ -778,7 +922,7 @@ def render(state: dict, outdir: Path) -> list[str]:
                 "; ".join(p.get("excluded") or []), p.get("url", ""),
             ])
         ws = sheet(wb, f"Rank {safe_name(track_label(t))}",
-                   ["Rank", "Score", "School", "Programme", "Country", "Deadline", "Status", "Funding",
+                   ["Rank", "Score", "Eligible", "School", "Programme", "Country", "Deadline", "Status", "Funding",
                     "Funding detail", "Fit /5", "Why it fits", "Fee", "Fee waiver", "Excluded because", "Link"], rows,
                    {"Funding detail": 40, "Why it fits": 50, "Excluded because": 35, "Link": 40})
 
@@ -1009,6 +1153,19 @@ def cmd_validate(a):
     out({"ok": not v["fix"], **v}, 0 if not v["fix"] else 1)
 
 
+def cmd_eligibility(a):
+    state = load_state(Path(a.state))
+    prof = state["profile"]
+    pool = state["programs"]["programs"] + state["programs"]["scholarships"]
+    rows = []
+    for p in pool:
+        if a.ids and p.get("id") not in a.ids:
+            continue
+        e = evaluate_eligibility(p, prof)
+        rows.append({"id": p.get("id"), "name": p.get("name") or f"{p.get('school')} - {p.get('program')}", **e})
+    out({"ok": True, "applicant": applicant_facts(prof), "results": rows, "rule_types": ELIGIBILITY_RULES})
+
+
 def cmd_rank(a):
     folder = Path(a.state)
     state = load_state(folder)
@@ -1117,6 +1274,10 @@ def main(argv=None):
 
     p = sub.add_parser("validate", help="check the state for errors and stale facts")
     p.set_defaults(fn=cmd_validate)
+
+    p = sub.add_parser("eligibility", help="check each programme's eligibility criteria against the applicant's facts")
+    p.add_argument("ids", nargs="*")
+    p.set_defaults(fn=cmd_eligibility)
 
     p = sub.add_parser("rank", help="score and rank programmes per track")
     p.add_argument("--dry-run", action="store_true")

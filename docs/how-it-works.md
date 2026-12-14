@@ -41,6 +41,16 @@ funding is probably funded; a master's probably isn't) until research confirms i
 programmes and, if the applicant needs full funding, unfunded ones are excluded but still listed
 with the reason. Full details: `skills/school-research/references/research-rubric.md`.
 
+## Eligibility
+
+Each programme stores its eligibility criteria as rules (`study_level_in`, `graduation_not_before`,
+`min_years_completed`, `nationality_in`, `min_gpa` and others) and the profile stores the applicant's
+facts (study level, start, expected graduation, enrollment, GPA). `grad.py eligibility` checks one
+against the other: `yes`, `no` with the failing criterion, or `check` when a fact is missing or a
+criterion needs a human decision. Ranking excludes `no`. Relative rules are turned into dates when
+recorded, so "graduate the year after the fellowship or later" for a 2027 fellowship becomes
+"graduation on or after 2028-01-01".
+
 ## The essay pipeline
 
 ```

@@ -52,6 +52,15 @@ Priors for unknown funding, because norms differ by region:
   funding.
 - PhD, Oceania: 0.45. PhD, Asia: 0.40. Government scholarships matter most there.
 - Master's anywhere: 0.25. Master's degrees are usually self-funded or scholarship-funded.
+- Summer research programmes: 0.40. Many pay a stipend and travel, many don't.
+
+Summer tracks weight fit (0.35), then reputation of the host lab or institute (0.20) and funding
+(0.20). Their "reputation" means the host's research strength in the field.
+
+## Eligibility
+
+Not a weighted component: a programme the applicant isn't eligible for is excluded, whatever its
+score. `check` programmes are ranked but flagged until the missing fact is known.
 
 Confirm funding instead of relying on a prior whenever possible: it is the component that moves
 rankings most.

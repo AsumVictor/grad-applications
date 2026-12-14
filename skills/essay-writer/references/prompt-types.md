@@ -38,5 +38,12 @@ Regions name these differently. Read the actual prompt; these are defaults when 
 ## Short answer (`short-answer`)
 - One idea, stated in the first sentence, one example, done. Character limits are strict.
 
+## Summer research motivation letter (`motivation-letter`, on a summer track)
+- Usually one page. Which one or two research areas, why, and the coursework and projects that
+  prepare the applicant for them. Readers want evidence they can contribute in eight to ten weeks.
+- Name research areas or labs from the programme's list only. If the programme says not to contact
+  faculty, don't imply contact or name a professor as a chosen supervisor.
+- What the applicant will do with the experience (a thesis, graduate study).
+
 ## Cover letter (`cover-letter`), PhD positions advertised as jobs
 - Match the advertisement's requirements with evidence; one page.

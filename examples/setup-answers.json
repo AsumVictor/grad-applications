@@ -23,6 +23,15 @@
       "weights": {
         "fit": 0.45
       }
+    },
+    {
+      "level": "summer",
+      "field": "Computer Science",
+      "year": 2027,
+      "continents": [
+        "Europe",
+        "North America"
+      ]
     }
   ],
   "budget": {
@@ -39,5 +48,15 @@
       "\u2014"
     ],
     "notes": "Plain, direct sentences. British spelling."
+  },
+  "applicant": {
+    "study_level": "bachelor",
+    "field": "Computer Science",
+    "study_start": "2023-08",
+    "expected_graduation": "2027-05",
+    "enrolled": true,
+    "gpa": 3.6,
+    "gpa_scale": 4.0,
+    "english_medium_degree": true
   }
 }

@@ -1,6 +1,6 @@
 ---
 name: grad-setup
-description: "Set up my graduate school applications: ask my targets (master's and/or PhD, fields, continents, intake year), create the Graduate Applications folder in my Google Drive with its Dashboard and Story Bank. Use when I want to start grad school applications or change my targets."
+description: "Set up my graduate school applications: ask my targets (master's, PhD and/or summer research programmes, fields, continents, intake year), create the Graduate Applications folder in my Google Drive with its Dashboard and Story Bank. Use when I want to start grad school applications or change my targets."
 ---
 
 # Grad setup
@@ -25,6 +25,9 @@ Read `references/setup-questions.md` and ask its questions. Rules:
 - If the user already has a CV in a "3 Documents" folder or attached one, read it first and fill
   name, institution and graduation from it. Don't ask what the CV says.
 - One **track** per level-and-field pair. "Master's in CS and PhD in cyber security" is two tracks.
+  Summer research programmes are a track too (level `summer`), with the summer's year.
+- Get the applicant facts that eligibility depends on (study level, start, expected graduation,
+  enrollment, GPA). Read them from the CV when possible and confirm the expected graduation month.
   Each track has its own continents (and optional countries) and its own priorities.
 - If the intake year's main deadlines have probably passed for a chosen continent (for example US
   PhDs in mid-December for the next autumn), say so in one line now, and keep going.

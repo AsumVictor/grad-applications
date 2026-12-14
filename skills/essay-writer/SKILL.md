@@ -25,7 +25,8 @@ You need the exact prompt and limit. If either is missing, look it up on the pro
 page first (record it with school-research's rules: a source and a checked date). Don't write to a
 guessed prompt.
 
-Check `ai_policy`. If the programme forbids AI-written statements, tell the user and offer to help
+Check the programme's `rules` too (for example "do not contact faculty"): the essay must not
+contradict them. Check `ai_policy`. If the programme forbids AI-written statements, tell the user and offer to help
 only in ways the policy allows (outlining from their stories, feedback on their own draft) instead
 of drafting.
 

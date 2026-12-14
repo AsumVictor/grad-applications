@@ -11,7 +11,7 @@ Claude is the runtime and Drive is the storage.
 |---|---|
 | [`grad-setup`](skills/grad-setup/) | Asks what you're applying for (master's and/or PhD, fields, continents, intake year, priorities) and creates your **Graduate Applications YYYY** folder with its Dashboard and Story Bank. |
 | [`story-bank`](skills/story-bank/) | Reads your rough stories and turns each into a structured entry: what happened, your role, the result, themes, which prompts it fits. Asks you for the details that are missing instead of inventing them. |
-| [`school-research`](skills/school-research/) | Finds programmes and scholarships on each track's continents, records facts from official pages with sources and dates, matches faculty for PhDs, ranks everything by your priorities, and prepares a folder, brief and checklist for each shortlisted programme. |
+| [`school-research`](skills/school-research/) | Finds programmes, summer research programmes and scholarships on each track's continents, checks your eligibility for each criterion by criterion, records facts from official pages with sources and dates, matches faculty for PhDs, ranks everything by your priorities, and prepares a folder, brief and checklist for each shortlisted programme. |
 | [`tracker`](skills/tracker/) | Tells you what's due, keeps statuses and checklists current, tracks recommenders and writes their briefs. |
 | [`essay-writer`](skills/essay-writer/) | Plans an essay from your best-fitting stories, has a separate writer draft it in your voice from your writing samples, has a separate critic check it (starting with a cliche check: a detector flags stock and AI-sounding phrases, the critic judges them in context and catches cliched structure and ideas), fact-checks every claim against your stories, and saves it as a Google Doc in that programme's folder. |
 
@@ -56,7 +56,9 @@ Graduate Applications 2027/
 └── _old/                replaced versions; nothing is ever deleted
 ```
 
-Applying for a master's and a PhD in different fields? Each is a **track** with its own continents,
+Each thing you apply for is a **track**: a master's, a PhD, or summer research programmes (paid
+fellowships and internships for current students, e.g. a summer research fellowship in a CS
+department). Applying for a master's and a PhD in different fields? Each is a **track** with its own continents,
 priorities, rankings and folder. Stories, documents, recommenders and scholarships are shared.
 
 ## What you need
@@ -99,6 +101,9 @@ Then add your stories and writing samples to the folders it creates, and:
   new file and moves the old one into `_old`.
 - **No invented facts.** Essays use only what's in your stories and the programme's official pages.
   Missing details become questions for you.
+- **Eligibility is checked, not assumed.** Every criterion (study level, graduation timing, years
+  of study, nationality, GPA) is recorded from the official page and checked against your facts.
+  Programmes you can't apply to are excluded from the ranking, with the reason shown.
 - **Every fact has a source** and the date it was checked. Old facts get flagged for re-checking.
 - **You submit.** The skills never submit an application or send an email for you.
 - **AI policies are respected.** If a programme forbids AI-written statements, the essay-writer
